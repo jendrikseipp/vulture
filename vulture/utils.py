@@ -41,7 +41,7 @@ def _safe_eval(node, default):
     else:
         try:
             return ast.literal_eval(node)
-        except ValueError:
+        except (TypeError, ValueError):
             return default
 
 

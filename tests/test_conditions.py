@@ -64,6 +64,8 @@ def test_errors():
         'getattr(True, "foo")',
         'hasattr(str, "foo")',
         "isinstance(True, True)",
+        # ast.literal_eval() raises TypeError for sets with unhashable items.
+        "{[]}",
         "globals()",
         "locals()",
         "().__class__",
@@ -72,3 +74,8 @@ def test_errors():
         condition = ast.parse(condition, mode="eval").body
         assert not utils.condition_is_always_false(condition)
         assert not utils.condition_is_always_true(condition)
+
+
+def test_scan_condition_with_unhashable_set_item(v):
+    v.scan("if {[]}:\n    pass\n")
+    assert v.unreachable_code == []
