@@ -5,6 +5,7 @@
 * Ignore empty `--exclude` patterns instead of excluding every file.
 * Skip directories ending in `.py` when collecting Python files.
 * Report a file that cannot be read as an error instead of a traceback.
+* Don't crash on `if` conditions containing an unhashable set literal.
 
 # 2.16 (2026-03-25)
 
