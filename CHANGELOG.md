@@ -5,6 +5,7 @@
 * Ignore empty `--exclude` patterns instead of excluding every file.
 * Skip directories ending in `.py` when collecting Python files.
 * Report a file that cannot be read as an error instead of a traceback.
+* Ignore arguments of functions whose body only contains a docstring, `...` or `raise NotImplementedError`, such as abstract methods, protocol methods and overloads (Pierre-Yves Le Borgne, #309, #317).
 
 # 2.16 (2026-03-25)
 
