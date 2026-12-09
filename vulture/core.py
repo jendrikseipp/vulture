@@ -230,6 +230,14 @@ class Vulture(ast.NodeVisitor):
         self.noqa_lines = noqa.parse_noqa(self.code)
         self.filename = filename
 
+        def handle_recursion_error():
+            self._log(
+                f"{utils.format_path(filename)}: code is too deeply nested",
+                file=sys.stderr,
+                force=True,
+            )
+            self.exit_code = ExitCode.InvalidInput
+
         def handle_syntax_error(e):
             text = f' at "{e.text.strip()}"' if e.text else ""
             self._log(
@@ -245,6 +253,8 @@ class Vulture(ast.NodeVisitor):
             )
         except SyntaxError as err:
             handle_syntax_error(err)
+        except RecursionError:
+            handle_recursion_error()
         except ValueError as err:
             # ValueError is raised if source contains null bytes.
             self._log(
@@ -259,6 +269,8 @@ class Vulture(ast.NodeVisitor):
                 self.visit(node)
             except SyntaxError as err:
                 handle_syntax_error(err)
+            except RecursionError:
+                handle_recursion_error()
 
         # Reset the reachability internals for every module to reduce memory
         # usage.
@@ -374,7 +386,9 @@ class Vulture(ast.NodeVisitor):
                 else item.get_report(add_size=sort_by_size),
                 force=True,
             )
-            self.exit_code = ExitCode.DeadCode
+            # Don't hide invalid input behind the dead code exit code.
+            if self.exit_code == ExitCode.NoDeadCode:
+                self.exit_code = ExitCode.DeadCode
         return self.exit_code
 
     @property

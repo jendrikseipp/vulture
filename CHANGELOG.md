@@ -6,6 +6,8 @@
 * Ignore empty `--exclude` patterns instead of excluding every file.
 * Skip directories ending in `.py` when collecting Python files.
 * Report a file that cannot be read as an error instead of a traceback.
+* Report code that is too deeply nested for analysis as invalid input instead of aborting with a `RecursionError` (#358).
+* Keep the invalid input exit code when dead code is also found.
 
 # 2.16 (2026-03-25)
 
