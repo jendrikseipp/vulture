@@ -14,7 +14,7 @@ from vulture.utils import ExitCode
 
 DEFAULT_CONFIDENCE = 60
 
-IGNORED_VARIABLE_NAMES = {"object", "self"}
+IGNORED_VARIABLE_NAMES = {"object", "pytest_plugins", "pytestmark", "self"}
 PYTEST_FUNCTION_NAMES = {
     "setup_module",
     "teardown_module",
@@ -88,23 +88,35 @@ def _ignore_import(filename, import_name):
 
 
 def _ignore_function(filename, function_name):
-    return (
-        function_name in PYTEST_FUNCTION_NAMES
-        or function_name.startswith("test_")
-    ) and _is_test_file(filename)
+    # Built-in hooks: https://docs.pytest.org/en/stable/reference/reference.html#hooks
+    # Plugins may also define hooks with the pytest_ prefix.
+    return function_name.startswith("pytest_") or (
+        _is_test_file(filename)
+        and (
+            function_name in PYTEST_FUNCTION_NAMES
+            or function_name.startswith("test_")
+        )
+    )
 
 
 def _ignore_method(filename, method_name):
-    return _is_special_name(method_name) or (
-        (method_name in PYTEST_METHOD_NAMES or method_name.startswith("test_"))
-        and _is_test_file(filename)
+    return (
+        _is_special_name(method_name)
+        or method_name.startswith("pytest_")
+        or (
+            _is_test_file(filename)
+            and (
+                method_name in PYTEST_METHOD_NAMES
+                or method_name.startswith("test_")
+            )
+        )
     )
 
 
 def _ignore_variable(filename, varname):
     """
-    Ignore _ (Python idiom), _x (pylint convention) and
-    __x__ (special variable or method), but not __x.
+    Ignore common special variables, _ (Python idiom), _x (pylint
+    convention) and __x__ (special variable or method), but not __x.
     """
     return (
         varname in IGNORED_VARIABLE_NAMES

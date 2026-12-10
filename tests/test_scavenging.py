@@ -471,6 +471,45 @@ class Bar(object):
     check(v.unused_classes, ["Bar"])
 
 
+def test_pytest_plugin_hooks_and_variables(v):
+    v.scan(
+        """\
+pytestmark = []
+pytest_plugins = []
+other_variable = 1
+
+def pytest_addoption():
+    pass
+
+def pytest_collection_modifyitems():
+    pass
+
+def pytest_configure():
+    pass
+
+def pytest_runtest_setup():
+    pass
+
+def pytest_custom_plugin_hook():
+    pass
+
+def other_function():
+    pass
+
+class Plugin:
+    def pytest_sessionstart(self):
+        pass
+
+    def other_method(self):
+        pass
+""",
+        filename="my_plugin.py",
+    )
+    check(v.unused_funcs, ["other_function"])
+    check(v.unused_methods, ["other_method"])
+    check(v.unused_vars, ["other_variable"])
+
+
 def test_function_names_in_test_file(v):
     v.scan(
         """\
