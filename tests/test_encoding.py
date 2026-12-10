@@ -43,6 +43,14 @@ def test_non_utf8_encoding(v, tmp_path):
     assert v.exit_code == ExitCode.InvalidInput
 
 
+def test_non_utf8_encoding_reports_reason(v, tmp_path, capfd):
+    filepath = tmp_path / "latin1.py"
+    filepath.write_bytes('s = "caf\u00e9"\n'.encode("latin-1"))
+    v.scavenge([filepath])
+    assert "invalid or missing encoding declaration" in capfd.readouterr().err
+    assert v.exit_code == ExitCode.InvalidInput
+
+
 def test_utf8_with_bom(v, tmp_path):
     name = "utf8_bom"
     filepath = tmp_path / (name + ".py")

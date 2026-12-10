@@ -110,7 +110,7 @@ def read_file(filename):
         with tokenize.open(filename) as f:
             return f.read()
     except (SyntaxError, UnicodeDecodeError) as err:
-        raise VultureInputException from err
+        raise VultureInputException(err) from err
 
 
 class LoggingList(list):
