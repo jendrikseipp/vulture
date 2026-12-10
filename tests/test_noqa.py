@@ -17,6 +17,8 @@ assert v  # Silence pyflakes.
         ("# noqa: V101", ["V101"]),
         ("# noqa: V101, V106", ["V101", "V106"]),
         ("# NoQA: V101,      V103, \t V104", ["V101", "V103", "V104"]),
+        ("# noqa: E402 F401", ["E402", "F401"]),
+        ("# noqa: V101 V106 explanation", ["V101", "V106"]),
     ],
 )
 def test_noqa_regex_present(line, codes):
@@ -260,6 +262,20 @@ for _ in range(3):
 """
     )
     check(v.get_unused_code(), [])
+
+
+def test_noqa_with_space_separated_issue_codes(v):
+    v.scan(
+        """\
+import this  # noqa: E402 F401
+
+def foo():
+    bar = 2  # noqa: E501 F841
+"""
+    )
+    check(v.unused_funcs, ["foo"])
+    check(v.unused_imports, [])
+    check(v.unused_vars, [])
 
 
 def test_noqa_on_empty_line(v):
