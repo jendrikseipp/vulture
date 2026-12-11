@@ -156,6 +156,31 @@ foo.bar = 2
     check(v.unused_attrs, ["bar", "bar"])
 
 
+def test_deleted_attribute(v):
+    v.scan(
+        """\
+foo.deleted = 1
+foo.idle = 2
+del foo.deleted
+"""
+    )
+    check(v.defined_attrs, ["deleted", "idle"])
+    check(v.unused_attrs, ["idle"])
+
+
+def test_delattr(v):
+    v.scan(
+        """\
+foo.deleted = 1
+foo.idle = 2
+delattr(foo, "deleted")
+delattr(foo, "idle", None)
+"""
+    )
+    check(v.defined_attrs, ["deleted", "idle"])
+    check(v.unused_attrs, ["idle"])
+
+
 def test_ignored_attributes(v):
     v.scan(
         """\

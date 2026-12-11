@@ -491,7 +491,7 @@ class Vulture(ast.NodeVisitor):
     def visit_Attribute(self, node):
         if isinstance(node.ctx, ast.Store):
             self._define(self.defined_attrs, node.attr, node)
-        elif isinstance(node.ctx, ast.Load):
+        elif isinstance(node.ctx, (ast.Load, ast.Del)):
             self.used_names.add(node.attr)
 
     def visit_BinOp(self, node):
@@ -508,10 +508,10 @@ class Vulture(ast.NodeVisitor):
             self.used_names |= set(re.findall(r"%\((\w+)\)", node.left.value))
 
     def visit_Call(self, node):
-        # Count getattr/hasattr(x, "some_attr", ...) as usage of some_attr.
+        # Count literal attribute names passed to getattr, hasattr, or delattr.
         if isinstance(node.func, ast.Name) and (
             (node.func.id == "getattr" and 2 <= len(node.args) <= 3)
-            or (node.func.id == "hasattr" and len(node.args) == 2)
+            or (node.func.id in {"hasattr", "delattr"} and len(node.args) == 2)
         ):
             attr_name_arg = node.args[1]
             if utils.is_ast_string(attr_name_arg):
