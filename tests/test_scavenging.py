@@ -776,6 +776,24 @@ bad()
     assert v.exit_code == ExitCode.InvalidInput
 
 
+def test_comments_that_are_not_type_comments(v):
+    v.scan(
+        """\
+import os
+
+header = (
+    b"x"
+    # type: 1 byte
+    + b"0"
+)
+print(header)  # type: (bytes) -> None
+"""
+    )
+
+    check(v.unused_imports, ["os"])
+    assert v.report() == ExitCode.DeadCode
+
+
 def test_unused_args_with_del(v):
     v.scan(
         """\

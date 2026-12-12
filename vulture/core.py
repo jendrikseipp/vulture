@@ -48,6 +48,16 @@ def _get_unused_items(defined_items, used_names):
     return unused_items
 
 
+def _parse(code, filename):
+    try:
+        return ast.parse(code, filename=filename, type_comments=True)
+    except SyntaxError:
+        # With type_comments=True, a comment that starts with "# type:" is a
+        # syntax error where Python doesn't allow type comments, so parse
+        # the code again without them.
+        return ast.parse(code, filename=filename)
+
+
 def _is_special_name(name):
     return name.startswith("__") and name.endswith("__")
 
@@ -240,9 +250,7 @@ class Vulture(ast.NodeVisitor):
             self.exit_code = ExitCode.InvalidInput
 
         try:
-            node = ast.parse(
-                code, filename=str(self.filename), type_comments=True
-            )
+            node = _parse(code, str(self.filename))
         except SyntaxError as err:
             handle_syntax_error(err)
         except ValueError as err:

@@ -8,6 +8,7 @@
 * Report a file that cannot be read as an error instead of a traceback.
 * Honor space-separated codes in `# noqa` comments (e.g., `# noqa: E402 F401`), like flake8 and Ruff.
 * Test the pint whitelist on Python 3.13 and newer again: pint 0.24.4 fixed the incompatibility (Pierre-Yves Le Borgne).
+* Don't report a syntax error for a `# type:` comment where Python doesn't allow type comments.
 
 # 2.16 (2026-03-25)
 
