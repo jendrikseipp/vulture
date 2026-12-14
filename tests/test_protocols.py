@@ -29,12 +29,8 @@ def concrete(domain):
     return 2
 ''')
     check(v.unused_vars, ["domain", "unused_default"])
-    assert (
-        next(
-            item for item in v.unused_vars if item.name == "domain"
-        ).first_lineno
-        == 11
-    )
+    domain, _ = v.unused_vars
+    assert (domain.name, domain.first_lineno) == ("domain", 11)
     assert {"Input", "default"} <= v.used_names
 
 
