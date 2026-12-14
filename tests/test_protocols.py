@@ -47,11 +47,33 @@ class Other(Protocol):
     check(v.unused_vars, ["value"])
 
 
-def test_rebinding_protocol_keeps_parameter_checks(v):
-    v.scan("""\
+@pytest.mark.parametrize(
+    "binding",
+    [
+        "Protocol = OtherBase",
+        "from .other import Protocol",
+        "from other import *",
+        "if enabled:\n    from other import *",
+        "if enabled:\n    from other import Base as Protocol",
+        "if enabled:\n    class Protocol: pass",
+    ],
+)
+def test_rebinding_protocol_keeps_parameter_checks(v, binding):
+    v.scan(f"""\
 from typing import Protocol
-Protocol = OtherBase
+{binding}
 class Other(Protocol):
     def lookup(self, value): ...
 """)
     check(v.unused_vars, ["value"])
+
+
+def test_nested_concrete_class_keeps_parameter_checks(v):
+    v.scan("""\
+from typing import Protocol
+class Port(Protocol):
+    def lookup(self, stub_arg): ...
+    class Helper:
+        def lookup(self, helper_arg): ...
+""")
+    check(v.unused_vars, ["helper_arg"])
