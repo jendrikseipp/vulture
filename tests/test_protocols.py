@@ -17,8 +17,7 @@ def test_protocol_stub_parameters(v, imports, base):
     v.scan(f'''\
 {imports}
 class Port({base}):
-    async def lookup(self, first, /, *values, domain: Input = default,
-                     **options) -> None:
+    async def lookup(self, *, domain: Input = default) -> None:
         """Look up the domain."""
         ...
 
@@ -30,8 +29,17 @@ def concrete(domain):
 ''')
     check(v.unused_vars, ["domain", "unused_default"])
     domain, _ = v.unused_vars
-    assert (domain.name, domain.first_lineno) == ("domain", 11)
+    assert (domain.name, domain.first_lineno) == ("domain", 10)
     assert {"Input", "default"} <= v.used_names
+
+
+def test_protocol_with_positional_and_variadic_parameters(v):
+    v.scan("""\
+from typing import Protocol
+class Logger(Protocol):
+    def log(self, message, /, *args, **kwargs): ...
+""")
+    check(v.unused_vars, [])
 
 
 def test_other_classes_keep_parameter_checks(v):
