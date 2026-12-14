@@ -48,6 +48,77 @@ def _get_unused_items(defined_items, used_names):
     return unused_items
 
 
+def _protocol_stub_args(module):
+    """Identify declaration-only arguments by node, never by parameter name."""
+    imports = {}
+    for stmt in module.body:
+        if isinstance(stmt, (ast.Import, ast.ImportFrom)):
+            for alias in stmt.names:
+                if alias.name == "*":
+                    imports.clear()
+                    continue
+                name = alias.asname or alias.name.split(".")[0]
+                if isinstance(stmt, ast.Import):
+                    imports[name] = alias.name
+                elif not stmt.level:
+                    imports[name] = f"{stmt.module}.{alias.name}"
+                else:
+                    imports.pop(name, None)
+        elif isinstance(stmt, ast.ClassDef):
+            if any(_is_protocol_base(base, imports) for base in stmt.bases):
+                for method in stmt.body:
+                    if _is_ellipsis_method(method):
+                        yield from (
+                            arg
+                            for arg in ast.iter_child_nodes(method.args)
+                            if isinstance(arg, ast.arg)
+                        )
+            imports.pop(stmt.name, None)
+        elif isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            imports.pop(stmt.name, None)
+        elif imports:
+            # Conditional bindings can also shadow earlier imports.
+            for node in ast.walk(stmt):
+                if isinstance(node, ast.Name) and isinstance(
+                    node.ctx, (ast.Store, ast.Del)
+                ):
+                    imports.pop(node.id, None)
+                elif isinstance(node, ast.alias):
+                    if node.name == "*":
+                        imports.clear()
+                    imports.pop(node.asname or node.name.split(".")[0], None)
+                elif isinstance(
+                    node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
+                ):
+                    imports.pop(node.name, None)
+
+
+def _is_ellipsis_method(node):
+    if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+        return False
+    body = node.body[1:] if ast.get_docstring(node) is not None else node.body
+    match body:
+        case [ast.Expr(value=ast.Constant(value=value))]:
+            return value is Ellipsis
+    return False
+
+
+def _is_protocol_base(base, imports):
+    if isinstance(base, ast.Subscript):
+        base = base.value
+    if isinstance(base, ast.Name):
+        return imports.get(base.id) in {
+            "typing.Protocol",
+            "typing_extensions.Protocol",
+        }
+    return (
+        isinstance(base, ast.Attribute)
+        and base.attr == "Protocol"
+        and isinstance(base.value, ast.Name)
+        and imports.get(base.value.id) in {"typing", "typing_extensions"}
+    )
+
+
 def _is_special_name(name):
     return name.startswith("__") and name.endswith("__")
 
@@ -216,6 +287,7 @@ class Vulture(ast.NodeVisitor):
         self.code = []
         self.exit_code = ExitCode.NoDeadCode
         self.noqa_lines = {}
+        self._protocol_stub_args = set()
 
         report = partial(
             self._define,
@@ -256,6 +328,8 @@ class Vulture(ast.NodeVisitor):
         else:
             # When parsing type comments, visiting can throw SyntaxError.
             try:
+                if "Protocol" in code:
+                    self._protocol_stub_args.update(_protocol_stub_args(node))
                 self.visit(node)
             except SyntaxError as err:
                 handle_syntax_error(err)
@@ -263,6 +337,7 @@ class Vulture(ast.NodeVisitor):
         # Reset the reachability internals for every module to reduce memory
         # usage.
         self.reachability.reset()
+        self._protocol_stub_args.clear()
 
     def scavenge(self, paths, exclude=None):
         def prepare_pattern(pattern):
@@ -483,7 +558,8 @@ class Vulture(ast.NodeVisitor):
 
     def visit_arg(self, node):
         """Function argument"""
-        self._define_variable(node.arg, node, confidence=100)
+        if node not in self._protocol_stub_args:
+            self._define_variable(node.arg, node, confidence=100)
 
     def visit_AsyncFunctionDef(self, node):
         return self.visit_FunctionDef(node)

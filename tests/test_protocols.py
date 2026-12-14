@@ -1,0 +1,57 @@
+import pytest
+
+from . import check, v
+
+assert v  # Silence pyflakes.
+
+
+@pytest.mark.parametrize(
+    ("imports", "base"),
+    [
+        ("from typing import Protocol", "Protocol"),
+        ("import typing as t", "t.Protocol"),
+        ("from typing_extensions import Protocol as P", "P[T]"),
+    ],
+)
+def test_protocol_stub_parameters(v, imports, base):
+    v.scan(f'''\
+{imports}
+class Port({base}):
+    async def lookup(self, first, /, *values, domain: Input = default,
+                     **options) -> None:
+        """Look up the domain."""
+        ...
+
+    def implemented(self, unused_default):
+        return 1
+
+def concrete(domain):
+    return 2
+''')
+    check(v.unused_vars, ["domain", "unused_default"])
+    assert (
+        next(
+            item for item in v.unused_vars if item.name == "domain"
+        ).first_lineno
+        == 11
+    )
+    assert {"Input", "default"} <= v.used_names
+
+
+def test_other_classes_keep_parameter_checks(v):
+    v.scan("""\
+from unrelated import Protocol
+class Other(Protocol):
+    def lookup(self, value): ...
+""")
+    check(v.unused_vars, ["value"])
+
+
+def test_rebinding_protocol_keeps_parameter_checks(v):
+    v.scan("""\
+from typing import Protocol
+Protocol = OtherBase
+class Other(Protocol):
+    def lookup(self, value): ...
+""")
+    check(v.unused_vars, ["value"])
