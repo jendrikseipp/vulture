@@ -1,5 +1,6 @@
 # 2.17 (unreleased)
 
+* Skip unused-argument reports for ellipsis-only methods on module-level typing protocols (#309).
 * Add support for Python 3.15 and drop 3.9 (Hugo van Kemenade, #416).
 * Drop support for Python 3.10, which is end-of-life, and with it the `tomli` dependency.
 * Report an out-of-range `--min-confidence` as a usage error instead of a traceback.

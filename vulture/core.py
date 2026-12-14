@@ -216,6 +216,7 @@ class Vulture(ast.NodeVisitor):
         self.code = []
         self.exit_code = ExitCode.NoDeadCode
         self.noqa_lines = {}
+        self._protocol_parameters = set()
 
         report = partial(
             self._define,
@@ -256,6 +257,9 @@ class Vulture(ast.NodeVisitor):
         else:
             # When parsing type comments, visiting can throw SyntaxError.
             try:
+                self._protocol_parameters.update(
+                    self._module_protocol_parameters(node.body)
+                )
                 self.visit(node)
             except SyntaxError as err:
                 handle_syntax_error(err)
@@ -263,6 +267,7 @@ class Vulture(ast.NodeVisitor):
         # Reset the reachability internals for every module to reduce memory
         # usage.
         self.reachability.reset()
+        self._protocol_parameters.clear()
 
     def scavenge(self, paths, exclude=None):
         def prepare_pattern(pattern):
@@ -483,7 +488,8 @@ class Vulture(ast.NodeVisitor):
 
     def visit_arg(self, node):
         """Function argument"""
-        self._define_variable(node.arg, node, confidence=100)
+        if node not in self._protocol_parameters:
+            self._define_variable(node.arg, node, confidence=100)
 
     def visit_AsyncFunctionDef(self, node):
         return self.visit_FunctionDef(node)
@@ -662,6 +668,114 @@ class Vulture(ast.NodeVisitor):
             self.visit(
                 ast.parse(type_comment, filename="<type_comment>", mode=mode)
             )
+
+    @staticmethod
+    def _bound_names(node):
+        """Names this statement may bind in the module scope."""
+        if isinstance(
+            node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
+        ):
+            # The definition binds its name here. Its body has its own scope.
+            yield node.name
+        elif isinstance(node, ast.alias):
+            yield node.asname or node.name.partition(".")[0]
+        elif isinstance(node, ast.Name) and isinstance(
+            node.ctx, (ast.Store, ast.Del)
+        ):
+            yield node.id
+        elif not isinstance(node, ast.Lambda):
+            for child in ast.iter_child_nodes(node):
+                yield from Vulture._bound_names(child)
+
+    @staticmethod
+    def _update_protocol_imports(stmt, protocols):
+        for alias in stmt.names:
+            name = alias.asname or alias.name.partition(".")[0]
+            if name == "*":
+                protocols.clear()
+                continue
+            protocols.pop(name, None)
+            if isinstance(stmt, ast.Import):
+                if alias.name in {"typing", "typing_extensions"}:
+                    protocols[name] = alias.name
+            elif (
+                not stmt.level
+                and stmt.module in {"typing", "typing_extensions"}
+                and alias.name == "Protocol"
+            ):
+                protocols[name] = "Protocol"
+
+    @staticmethod
+    def _is_protocol_base(base, protocols):
+        if isinstance(base, ast.Subscript):
+            base = base.value
+        if isinstance(base, ast.Name):
+            return protocols.get(base.id) == "Protocol"
+        return (
+            isinstance(base, ast.Attribute)
+            and isinstance(base.value, ast.Name)
+            and base.attr == "Protocol"
+            and protocols.get(base.value.id) in {"typing", "typing_extensions"}
+        )
+
+    @staticmethod
+    def _stub_parameters(cls):
+        for method in cls.body:
+            if not isinstance(method, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                continue
+            body = method.body
+            if (
+                len(body) == 2
+                and isinstance(body[0], ast.Expr)
+                and utils.is_ast_string(body[0].value)
+            ):
+                body = body[1:]
+            if (
+                len(body) == 1
+                and isinstance(body[0], ast.Expr)
+                and isinstance(body[0].value, ast.Constant)
+                and body[0].value.value is Ellipsis
+            ):
+                args = method.args
+                yield from args.posonlyargs
+                yield from args.args
+                yield from args.kwonlyargs
+                if args.vararg:
+                    yield args.vararg
+                if args.kwarg:
+                    yield args.kwarg
+
+    def _module_protocol_parameters(self, statements):
+        # Only statements preceding a possible protocol can affect its bases.
+        last_class = next(
+            (
+                stmt
+                for stmt in reversed(statements)
+                if isinstance(stmt, ast.ClassDef) and stmt.bases
+            ),
+            None,
+        )
+        if last_class is None:
+            return
+        protocols = {}
+        for stmt in statements:
+            if isinstance(stmt, (ast.Import, ast.ImportFrom)):
+                self._update_protocol_imports(stmt, protocols)
+            elif protocols:
+                if isinstance(stmt, ast.ClassDef) and any(
+                    self._is_protocol_base(base, protocols)
+                    for base in stmt.bases
+                ):
+                    yield from self._stub_parameters(stmt)
+                if stmt is last_class:
+                    return
+                # A module binding can shadow a tracked import. The main
+                # visitor also records names bound in local scopes.
+                for name in self._bound_names(stmt):
+                    if name == "*":
+                        protocols.clear()
+                    else:
+                        protocols.pop(name, None)
 
     def generic_visit(self, node):
         """Called if no explicit visitor function exists for a node."""
