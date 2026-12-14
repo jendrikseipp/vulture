@@ -671,6 +671,7 @@ class Vulture(ast.NodeVisitor):
         if isinstance(
             node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
         ):
+            # The definition binds its name here. Its body has its own scope.
             yield node.name
         elif isinstance(node, ast.alias):
             yield node.asname or node.name.partition(".")[0]
@@ -739,6 +740,9 @@ class Vulture(ast.NodeVisitor):
             finally:
                 self._protocol_parameters.clear()
 
+            # The main visitor records names across scopes. This second walk
+            # checks whether the statement shadows a tracked import at module
+            # scope, e.g., Protocol = OtherBase before the next class.
             if protocols:
                 for name in self._bound_names(stmt):
                     if name == "*":
