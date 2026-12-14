@@ -73,3 +73,17 @@ class Port(Protocol):
         def lookup(self, helper_arg): ...
 """)
     check(v.unused_vars, ["helper_arg"])
+
+
+def test_local_rebinding_preserves_module_protocol(v):
+    v.scan("""\
+from typing import Protocol
+
+def setup():
+    from other import Base as Protocol
+    return Protocol
+
+class Port(Protocol):
+    def lookup(self, stub_arg): ...
+""")
+    check(v.unused_vars, [])

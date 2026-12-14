@@ -7,7 +7,7 @@ from fnmatch import fnmatch, fnmatchcase
 from functools import partial
 from pathlib import Path
 
-from vulture import lines, noqa, protocols, utils
+from vulture import lines, noqa, utils
 from vulture.config import InputError, make_config
 from vulture.reachability import Reachability
 from vulture.utils import ExitCode
@@ -216,7 +216,8 @@ class Vulture(ast.NodeVisitor):
         self.code = []
         self.exit_code = ExitCode.NoDeadCode
         self.noqa_lines = {}
-        self._protocol_stub_args = set()
+        self._protocol_bases = {}
+        self._stub_args = set()
 
         report = partial(
             self._define,
@@ -257,7 +258,6 @@ class Vulture(ast.NodeVisitor):
         else:
             # When parsing type comments, visiting can throw SyntaxError.
             try:
-                self._protocol_stub_args.update(protocols.stub_args(node))
                 self.visit(node)
             except SyntaxError as err:
                 handle_syntax_error(err)
@@ -265,7 +265,8 @@ class Vulture(ast.NodeVisitor):
         # Reset the reachability internals for every module to reduce memory
         # usage.
         self.reachability.reset()
-        self._protocol_stub_args.clear()
+        self._protocol_bases.clear()
+        self._stub_args.clear()
 
     def scavenge(self, paths, exclude=None):
         def prepare_pattern(pattern):
@@ -429,6 +430,10 @@ class Vulture(ast.NodeVisitor):
             # We can't easily detect when "os.path" is used.
             name = name_and_alias.name.partition(".")[0]
             alias = name_and_alias.asname
+            if name == "*":
+                self._protocol_bases.clear()
+            else:
+                self._protocol_bases.pop(alias or name, None)
             self._define(
                 self.defined_imports,
                 alias or name,
@@ -486,7 +491,7 @@ class Vulture(ast.NodeVisitor):
 
     def visit_arg(self, node):
         """Function argument"""
-        if node not in self._protocol_stub_args:
+        if node not in self._stub_args:
             self._define_variable(node.arg, node, confidence=100)
 
     def visit_AsyncFunctionDef(self, node):
@@ -565,6 +570,7 @@ class Vulture(ast.NodeVisitor):
         )
 
     def visit_ClassDef(self, node):
+        self._protocol_bases.pop(node.name, None)
         for decorator in node.decorator_list:
             if _match(
                 utils.get_decorator_name(decorator), self.ignore_decorators
@@ -579,6 +585,7 @@ class Vulture(ast.NodeVisitor):
             )
 
     def visit_FunctionDef(self, node):
+        self._protocol_bases.pop(node.name, None)
         decorator_names = [
             utils.get_decorator_name(decorator)
             for decorator in node.decorator_list
@@ -620,6 +627,8 @@ class Vulture(ast.NodeVisitor):
             self._add_aliases(node)
 
     def visit_Name(self, node):
+        if isinstance(node.ctx, (ast.Store, ast.Del)):
+            self._protocol_bases.pop(node.id, None)
         if (
             isinstance(node.ctx, (ast.Load, ast.Del))
             and node.id not in IGNORED_VARIABLE_NAMES
@@ -641,7 +650,19 @@ class Vulture(ast.NodeVisitor):
 
     def visit(self, node):
         # Visit children nodes first to allow recursive reachability analysis.
-        self.generic_visit(node)
+        if self._protocol_bases and isinstance(
+            node,
+            (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda),
+        ):
+            # Local bindings cannot shadow a module's Protocol import.
+            module_bases = self._protocol_bases
+            self._protocol_bases = {}
+            try:
+                self.generic_visit(node)
+            finally:
+                self._protocol_bases = module_bases
+        else:
+            self.generic_visit(node)
 
         self.reachability.visit(node)
 
@@ -667,12 +688,66 @@ class Vulture(ast.NodeVisitor):
                 ast.parse(type_comment, filename="<type_comment>", mode=mode)
             )
 
+    def _remember_protocol_imports(self, stmt):
+        modules = {"typing", "typing_extensions"}
+        if isinstance(stmt, ast.Import):
+            for alias in stmt.names:
+                if alias.name in modules:
+                    name = alias.asname or alias.name
+                    self._protocol_bases[name] = f"{name}.Protocol"
+        elif (
+            isinstance(stmt, ast.ImportFrom)
+            and not stmt.level
+            and stmt.module in modules
+        ):
+            for alias in stmt.names:
+                if alias.name == "Protocol":
+                    name = alias.asname or alias.name
+                    self._protocol_bases[name] = name
+
+    def _is_protocol_base(self, base):
+        if isinstance(base, ast.Subscript):
+            base = base.value
+        return ast.unparse(base) in self._protocol_bases.values()
+
+    def _collect_stub_args(self, cls):
+        for method in cls.body:
+            if not isinstance(method, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                continue
+            body = (
+                method.body[1:]
+                if ast.get_docstring(method) is not None
+                else method.body
+            )
+            match body:
+                case [ast.Expr(value=ast.Constant(value=value))] if (
+                    value is Ellipsis
+                ):
+                    self._stub_args.update(
+                        arg
+                        for arg in ast.iter_child_nodes(method.args)
+                        if isinstance(arg, ast.arg)
+                    )
+
+    def _visit_module_statement(self, stmt):
+        if isinstance(stmt, ast.ClassDef) and any(
+            self._is_protocol_base(base) for base in stmt.bases
+        ):
+            self._collect_stub_args(stmt)
+        self.visit(stmt)
+        if isinstance(stmt, (ast.Import, ast.ImportFrom)):
+            self._remember_protocol_imports(stmt)
+
     def generic_visit(self, node):
         """Called if no explicit visitor function exists for a node."""
         for _, value in ast.iter_fields(node):
             if isinstance(value, list):
                 for item in value:
-                    if isinstance(item, ast.AST):
+                    if isinstance(node, ast.Module) and isinstance(
+                        item, ast.stmt
+                    ):
+                        self._visit_module_statement(item)
+                    elif isinstance(item, ast.AST):
                         self.visit(item)
             elif isinstance(value, ast.AST):
                 self.visit(value)
