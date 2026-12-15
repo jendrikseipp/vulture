@@ -189,6 +189,8 @@ verbose = true
 
 Vulture will automatically look for a `pyproject.toml` in the current working directory.
 
+Functions referenced by `[project.scripts]` or `[project.gui-scripts]` entry points in that file are treated as used.
+
 To use a `pyproject.toml` in another directory, you can use the `--config path/to/pyproject.toml` flag.
 
 ## Integrations

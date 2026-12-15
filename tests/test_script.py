@@ -2,6 +2,7 @@ import glob
 import os.path
 import subprocess
 import sys
+from textwrap import dedent
 
 from vulture.utils import ExitCode
 
@@ -106,3 +107,52 @@ def test_exclude_empty_pattern(v, tmp_path):
     module.write_text("import os\n")
     v.scavenge([module], exclude=["", "no_match"])
     assert [item.name for item in v.get_unused_code()] == ["os"]
+
+
+def test_project_entrypoints_are_used(tmp_path):
+    pyproject = tmp_path / "pyproject.toml"
+    pyproject.write_text(
+        dedent(
+            """\
+            [project]
+            name = "demo"
+            [project.scripts]
+            demo = "module:main"
+            [project.gui-scripts]
+            demo-gui = "module:gui_main"
+            """
+        )
+    )
+    module = tmp_path / "module.py"
+    module.write_text(
+        dedent(
+            """\
+            def main():
+                pass
+
+            def gui_main():
+                pass
+
+            def unused():
+                pass
+            """
+        )
+    )
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "vulture",
+            str(module),
+            "--config",
+            str(pyproject),
+        ],
+        cwd=REPO,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == ExitCode.DeadCode
+    assert "'main'" not in result.stdout
+    assert "'gui_main'" not in result.stdout
+    assert "'unused'" in result.stdout

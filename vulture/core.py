@@ -8,7 +8,7 @@ from functools import partial
 from pathlib import Path
 
 from vulture import lines, noqa, utils
-from vulture.config import InputError, make_config
+from vulture.config import InputError, get_entrypoint_names, make_config
 from vulture.reachability import Reachability
 from vulture.utils import ExitCode
 
@@ -191,7 +191,11 @@ class Vulture(ast.NodeVisitor):
     """Find dead code."""
 
     def __init__(
-        self, verbose=False, ignore_names=None, ignore_decorators=None
+        self,
+        verbose=False,
+        ignore_names=None,
+        ignore_decorators=None,
+        entrypoint_names=None,
     ):
         self.verbose = verbose
 
@@ -208,6 +212,7 @@ class Vulture(ast.NodeVisitor):
         self.unreachable_code = get_list("unreachable_code")
 
         self.used_names = utils.LoggingSet("name", self.verbose)
+        self.used_names.update(entrypoint_names or ())
 
         self.ignore_names = ignore_names or []
         self.ignore_decorators = ignore_decorators or []
@@ -685,6 +690,7 @@ def main():
         verbose=config["verbose"],
         ignore_names=config["ignore_names"],
         ignore_decorators=config["ignore_decorators"],
+        entrypoint_names=get_entrypoint_names(config["config"]),
     )
     vulture.scavenge(config["paths"], exclude=config["exclude"])
     sys.exit(

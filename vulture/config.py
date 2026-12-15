@@ -86,6 +86,33 @@ def _parse_toml(infile):
     return settings
 
 
+def get_entrypoint_names(toml_path):
+    """Return callable names referenced by project scripts entry points."""
+    path = pathlib.Path(toml_path)
+    if not path.is_file():
+        return set()
+    with open(path, "rb") as infile:
+        data = tomllib.load(infile)
+    project = data.get("project", {})
+    if not isinstance(project, dict):
+        return set()
+
+    names = set()
+    for section in ("scripts", "gui-scripts"):
+        entries = project.get(section, {})
+        if not isinstance(entries, dict):
+            continue
+        for entry in entries.values():
+            if not isinstance(entry, str) or ":" not in entry:
+                continue
+            object_path = entry.partition(":")[2].split("[", 1)[0]
+            for name in object_path.split("."):
+                name = name.strip()
+                if name:
+                    names.add(name)
+    return names
+
+
 def _parse_args(args=None):
     """
     Parse CLI arguments.
