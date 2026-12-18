@@ -14,6 +14,7 @@ from vulture.config import (
     _check_input_config,
     _parse_args,
     _parse_toml,
+    get_entrypoint_names,
     make_config,
 )
 
@@ -89,6 +90,42 @@ def test_toml_config():
     result = _parse_toml(data)
     assert isinstance(result, dict)
     assert result == expected
+
+
+@pytest.mark.parametrize(
+    "content", ['project = "invalid"', '[project]\nscripts = "invalid"']
+)
+def test_get_entrypoint_names_ignores_non_tables(tmp_path, content):
+    pyproject = tmp_path / "pyproject.toml"
+    pyproject.write_text(content)
+    assert get_entrypoint_names(pyproject) == set()
+
+
+def test_get_entrypoint_names(tmp_path):
+    pyproject = tmp_path / "pyproject.toml"
+    pyproject.write_text(
+        dedent(
+            """\
+            [project]
+            name = "demo"
+            [project.scripts]
+            demo = "demo.cli:main"
+            demo-dotted = "demo.cli:App.run"
+            demo-extra = "demo.cli:factory [extra]"
+            invalid = "demo.cli"
+            [project.gui-scripts]
+            demo-gui = "demo.gui:gui_main"
+            """
+        )
+    )
+    assert get_entrypoint_names(pyproject) == {
+        "main",
+        "App",
+        "run",
+        "factory",
+        "gui_main",
+    }
+    assert get_entrypoint_names(tmp_path / "missing.toml") == set()
 
 
 def test_toml_config_with_heterogenous_array():
