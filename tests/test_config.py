@@ -92,6 +92,13 @@ def test_toml_config():
     assert result == expected
 
 
+@pytest.mark.parametrize("content", ['project = "invalid"', '[project]\nscripts = "invalid"'])
+def test_get_entrypoint_names_ignores_non_tables(tmp_path, content):
+    pyproject = tmp_path / "pyproject.toml"
+    pyproject.write_text(content)
+    assert get_entrypoint_names(pyproject) == set()
+
+
 def test_get_entrypoint_names(tmp_path):
     pyproject = tmp_path / "pyproject.toml"
     pyproject.write_text(
