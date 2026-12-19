@@ -882,3 +882,21 @@ match color:
 
     check(v.unused_classes, [])
     check(v.unused_vars, ["BLUE"])
+
+
+def test_special_functions_are_not_reported(v):
+    v.scan(
+        """\
+def __getattr__(name):
+    pass
+
+class Foo:
+    def __init_subclass__(cls, **kwargs):
+        pass
+
+    def __class_getitem__(cls, item):
+        pass
+"""
+    )
+    check(v.unused_funcs, [])
+    check(v.unused_methods, [])

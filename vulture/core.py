@@ -88,10 +88,13 @@ def _ignore_import(filename, import_name):
 
 
 def _ignore_function(filename, function_name):
-    return (
-        function_name in PYTEST_FUNCTION_NAMES
-        or function_name.startswith("test_")
-    ) and _is_test_file(filename)
+    return _is_special_name(function_name) or (
+        (
+            function_name in PYTEST_FUNCTION_NAMES
+            or function_name.startswith("test_")
+        )
+        and _is_test_file(filename)
+    )
 
 
 def _ignore_method(filename, method_name):
