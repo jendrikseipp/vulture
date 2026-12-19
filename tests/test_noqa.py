@@ -164,6 +164,23 @@ import dis  # noqa: V101 (code for unused attr)
     check(v.unused_imports, ["foo", "zoo", "dis"])
 
 
+def test_noqa_multiline_import(v):
+    v.scan(
+        """\
+from decimal import (
+    Decimal,
+    ROUND_UP,  # noqa: F401
+    ROUND_DOWN,  # noqa: F841
+)
+from math import (  # noqa: F401
+    ceil,
+    floor,
+)
+"""
+    )
+    check(v.unused_imports, ["Decimal", "ROUND_DOWN"])
+
+
 def test_noqa_properties(v):
     v.scan(
         """\

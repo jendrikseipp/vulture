@@ -426,13 +426,17 @@ class Vulture(ast.NodeVisitor):
             # We can't easily detect when "os.path" is used.
             name = name_and_alias.name.partition(".")[0]
             alias = name_and_alias.asname
-            self._define(
-                self.defined_imports,
-                alias or name,
-                node,
-                confidence=90,
-                ignore=_ignore_import,
-            )
+            # Check continued import names on their own lines, too.
+            if name_and_alias.lineno == node.lineno or not noqa.ignore_line(
+                self.noqa_lines, name_and_alias.lineno, ERROR_CODES["import"]
+            ):
+                self._define(
+                    self.defined_imports,
+                    alias or name,
+                    node,
+                    confidence=90,
+                    ignore=_ignore_import,
+                )
             if alias is not None:
                 self.used_names.add(name_and_alias.name)
 
