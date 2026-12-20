@@ -19,6 +19,7 @@ assert v  # Silence pyflakes.
         ("# NoQA: V101,      V103, \t V104", ["V101", "V103", "V104"]),
         ("# noqa: E402 F401", ["E402", "F401"]),
         ("# noqa: V101 V106 explanation", ["V101", "V106"]),
+        ("# noqa: v101, f401", ["V101", "F401"]),
     ],
 )
 def test_noqa_regex_present(line, codes):
@@ -325,3 +326,14 @@ def foo():
     check(v.unused_funcs, ["foo"])
     check(v.unused_imports, [])
     check(v.unused_vars, [])
+
+
+def test_noqa_lowercase_issue_codes(v):
+    v.scan(
+        """\
+import this  # noqa: v104
+import zoo  # noqa: f401
+unused = 1  # noqa: v107
+"""
+    )
+    check(v.get_unused_code(), [])
