@@ -8,10 +8,7 @@ from vulture import core
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
 WHITELISTS = [
-    str(path)
-    for path in (REPO / "vulture" / "whitelists").glob("*.py")
-    # Pint is incompatible with Python 3.13 (https://github.com/hgrecco/pint/issues/1969).
-    if sys.version_info < (3, 13) or path.name != "pint_whitelist.py"
+    str(path) for path in (REPO / "vulture" / "whitelists").glob("*.py")
 ]
 
 
