@@ -28,6 +28,9 @@ class Reachability:
             self._handle_reachability_while(node)
         elif isinstance(node, (ast.For, ast.AsyncFor)):
             self._can_fall_through_statements_analysis(node.body)
+            self._can_fall_through_statements_analysis(node.orelse)
+        elif isinstance(node, ast.match_case):
+            self._can_fall_through_statements_analysis(node.body)
         elif isinstance(node, ast.If):
             self._handle_reachability_if(node)
         elif isinstance(node, ast.IfExp):
@@ -157,6 +160,9 @@ class Reachability:
                 self._mark_as_no_fall_through(node)
 
         self._can_fall_through_statements_analysis(node.body)
+        # An always-true loop already reports its whole 'else' block.
+        if not utils.condition_is_always_true(node.test):
+            self._can_fall_through_statements_analysis(node.orelse)
 
     @staticmethod
     def _body_has_break(stmts):
