@@ -325,3 +325,15 @@ def foo():
     check(v.unused_funcs, ["foo"])
     check(v.unused_imports, [])
     check(v.unused_vars, [])
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        "\x0c\nimport os  # noqa\nimport re\n",
+        'x = "\u2028"\nimport os  # noqa\nimport re\nx\n',
+    ],
+)
+def test_noqa_line_numbers(v, code):
+    v.scan(code)
+    check(v.unused_imports, ["re"])

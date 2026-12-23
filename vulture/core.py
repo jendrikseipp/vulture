@@ -226,7 +226,7 @@ class Vulture(ast.NodeVisitor):
 
     def scan(self, code, filename=""):
         filename = Path(filename)
-        self.code = code.splitlines()
+        self.code = re.split(r"\r\n?|\n", code)
         self.noqa_lines = noqa.parse_noqa(self.code)
         self.filename = filename
 
