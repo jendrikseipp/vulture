@@ -1,3 +1,5 @@
+import pytest
+
 from . import check, v
 
 assert v  # Silence pyflakes.
@@ -309,3 +311,31 @@ unused_var = 'monty'
     )
     check(v.unused_imports, [])
     check(v.unused_vars, ["unused_var"])
+
+
+@pytest.mark.parametrize(
+    "import_statement, base_class, unused_methods",
+    [
+        ("from unittest import TestCase", "TestCase", []),
+        ("import unittest as ut", "ut.TestCase", []),
+        ("import unittest  # noqa", "unittest.TestCase", []),
+        ("from .unittest import TestCase", "TestCase", ["setUp"]),
+    ],
+)
+def test_whitelist_for_imported_module(
+    v, tmp_path, import_statement, base_class, unused_methods
+):
+    module = tmp_path / "module.py"
+    module.write_text(
+        f"""\
+{import_statement}
+
+class Foo({base_class}):
+    def setUp(self):
+        pass
+
+Foo
+"""
+    )
+    v.scavenge([module])
+    check(v.unused_methods, unused_methods)

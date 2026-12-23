@@ -8,6 +8,7 @@
 * Report a file that cannot be read as an error instead of a traceback.
 * Honor space-separated codes in `# noqa` comments (e.g., `# noqa: E402 F401`), like flake8 and Ruff.
 * Test the pint whitelist on Python 3.13 and newer again: pint 0.24.4 fixed the incompatibility (Pierre-Yves Le Borgne).
+* Load the bundled whitelists for `from` imports, aliased imports and ignored imports.
 
 # 2.16 (2026-03-25)
 
