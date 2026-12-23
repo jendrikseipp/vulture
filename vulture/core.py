@@ -59,10 +59,8 @@ def _match(name, patterns, case=True):
 
 def _is_test_file(filename):
     return _match(
-        filename.resolve(),
-        ["*/test/*", "*/tests/*", "*/test*.py", "*[-_]test.py"],
-        case=False,
-    )
+        filename.resolve(), ["*/test/*", "*/tests/*"], case=False
+    ) or _match(filename.name, ["test*.py", "*[-_]test.py"], case=False)
 
 
 def _assigns_special_variable__all__(node):
