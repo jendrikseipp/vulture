@@ -323,7 +323,16 @@ class Vulture(ast.NodeVisitor):
                     continue
                 assert module_data is not None
                 module_string = module_data.decode("utf-8")
+                used_names_before = set(self.used_names)
+                import_count = len(self.defined_imports)
                 self.scan(module_string, filename=path)
+                whitelist_imports = self.defined_imports[import_count:]
+                del self.defined_imports[import_count:]
+                self.used_names.difference_update(
+                    item.name
+                    for item in whitelist_imports
+                    if item.name not in used_names_before
+                )
 
     def get_unused_code(
         self, min_confidence=0, sort_by_size=False

@@ -51,6 +51,38 @@ bar.Foo
     check(v.unused_imports, [])
 
 
+def test_unused_import_with_bundled_whitelist(v, tmp_path):
+    module = tmp_path / "module.py"
+    module.write_text("import sys\n")
+    v.scavenge([module])
+    assert [item.name for item in v.unused_imports] == ["sys"]
+
+
+def test_used_import_with_bundled_whitelist(v, tmp_path):
+    module = tmp_path / "module.py"
+    module.write_text("import sys\n\nsys.stderr\n")
+    v.scavenge([module])
+    assert v.unused_imports == []
+
+
+def test_bundled_whitelist_attributes_still_work(v, tmp_path):
+    module = tmp_path / "module.py"
+    module.write_text("import sys\n\nself.stderr = 1\n")
+    v.scavenge([module])
+    assert [item.name for item in v.unused_imports] == ["sys"]
+    assert v.unused_attrs == []
+
+
+def test_bundled_whitelist_does_not_hide_unused_import(v, tmp_path):
+    module = tmp_path / "module.py"
+    module.write_text("import ctypes\nfrom ctypes import _CFuncPtr\n")
+    v.scavenge([module])
+    assert sorted(item.name for item in v.unused_imports) == [
+        "_CFuncPtr",
+        "ctypes",
+    ]
+
+
 def test_nested_import(v):
     v.scan(
         """\
