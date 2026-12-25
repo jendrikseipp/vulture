@@ -71,18 +71,14 @@ class Reachability:
                 last_node=node.body[-1],
                 message="unsatisfiable 'if' condition",
             )
-            if_can_fall_through = True
-            else_can_fall_through = self._can_else_fall_through(
-                node.orelse, condition_always_true=False
-            )
+            if_can_fall_through = False
+            else_can_fall_through = self._can_else_fall_through(node.orelse)
 
         elif utils.condition_is_always_true(node.test):
             if_can_fall_through = self._can_fall_through_statements_analysis(
                 node.body
             )
-            else_can_fall_through = self._can_else_fall_through(
-                node.orelse, condition_always_true=True
-            )
+            else_can_fall_through = False
 
             if has_else:
                 self._report(
@@ -102,9 +98,7 @@ class Reachability:
             if_can_fall_through = self._can_fall_through_statements_analysis(
                 node.body
             )
-            else_can_fall_through = self._can_else_fall_through(
-                node.orelse, condition_always_true=False
-            )
+            else_can_fall_through = self._can_else_fall_through(node.orelse)
 
         statement_can_fall_through = (
             if_can_fall_through or else_can_fall_through
@@ -113,9 +107,9 @@ class Reachability:
         if not statement_can_fall_through:
             self._mark_as_no_fall_through(node)
 
-    def _can_else_fall_through(self, or_else, condition_always_true):
+    def _can_else_fall_through(self, or_else):
         if not or_else:
-            return not condition_always_true
+            return True
         return self._can_fall_through_statements_analysis(or_else)
 
     def _handle_reachability_if_expr(self, node):

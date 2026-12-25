@@ -843,3 +843,118 @@ def foo():
 """
     )
     assert v.unreachable_code == []
+
+
+def test_if_false_else_return(v):
+    v.scan(
+        """\
+def foo():
+    if False:
+        pass
+    else:
+        return 1
+    print(":-(")
+"""
+    )
+    check_multiple_unreachable(v, [(2, 2, "if"), (6, 1, "if")])
+
+
+def test_if_false_no_else_fall_through(v):
+    v.scan(
+        """\
+def foo():
+    if False:
+        return 1
+    print(":-)")
+"""
+    )
+    check_unreachable(v, 2, 2, "if")
+
+
+def test_if_false_else_fall_through(v):
+    v.scan(
+        """\
+def foo():
+    if False:
+        return 1
+    else:
+        x = 1
+    print(x)
+"""
+    )
+    check_unreachable(v, 2, 2, "if")
+
+
+def test_if_true_return_else_pass(v):
+    v.scan(
+        """\
+def foo():
+    if True:
+        return 0
+    else:
+        pass
+    print(":-(")
+"""
+    )
+    check_multiple_unreachable(v, [(5, 1, "else"), (6, 1, "if")])
+
+
+def test_if_true_return_else_no_duplicate_report(v):
+    v.scan(
+        """\
+def foo():
+    if True:
+        return 0
+    else:
+        return 1
+        print("dead inside else")
+    print("dead after if")
+"""
+    )
+    check_multiple_unreachable(v, [(5, 2, "else"), (7, 1, "if")])
+
+
+def test_elif_false_else_return(v):
+    v.scan(
+        """\
+def foo(a):
+    if a:
+        return 1
+    elif False:
+        pass
+    else:
+        return 2
+    print(":-(")
+"""
+    )
+    check_multiple_unreachable(v, [(4, 2, "if"), (8, 1, "if")])
+
+
+def test_elif_true_return_else_pass(v):
+    v.scan(
+        """\
+def foo(a):
+    if a:
+        return 1
+    elif True:
+        return 2
+    else:
+        pass
+    print(":-(")
+"""
+    )
+    check_multiple_unreachable(v, [(7, 1, "else"), (8, 1, "if")])
+
+
+def test_if_true_pass_else_return_falls_through(v):
+    v.scan(
+        """\
+def foo():
+    if True:
+        x = 1
+    else:
+        return 0
+    print(x)
+"""
+    )
+    check_unreachable(v, 5, 1, "else")
