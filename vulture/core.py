@@ -631,9 +631,21 @@ class Vulture(ast.NodeVisitor):
                 if utils.is_ast_string(elt):
                     self.used_names.add(elt.value)
 
+    def visit_MatchAs(self, node):
+        if node.name is not None:
+            self._define_variable(node.name, node)
+
     def visit_MatchClass(self, node):
         for kwd_attr in node.kwd_attrs:
             self.used_names.add(kwd_attr)
+
+    def visit_MatchMapping(self, node):
+        if node.rest is not None:
+            self._define_variable(node.rest, node)
+
+    def visit_MatchStar(self, node):
+        if node.name is not None:
+            self._define_variable(node.name, node)
 
     def visit(self, node):
         # Visit children nodes first to allow recursive reachability analysis.
