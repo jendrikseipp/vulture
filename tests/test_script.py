@@ -29,6 +29,18 @@ def test_missing_file():
     assert call_vulture(["missing.py"]) == ExitCode.InvalidInput
 
 
+def test_invalid_input_with_dead_code(tmp_path, capfd):
+    invalid = tmp_path / "invalid.py"
+    invalid.write_text("foo bar\n")
+    unused = tmp_path / "unused.py"
+    unused.write_text("unused = 1\n")
+
+    assert call_vulture([invalid, unused]) == ExitCode.InvalidInput
+    output = capfd.readouterr()
+    assert "unused variable 'unused'" in output.out
+    assert "invalid syntax" in output.err
+
+
 def test_tests():
     assert call_vulture(["tests/"]) == ExitCode.NoDeadCode
 

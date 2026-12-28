@@ -12,6 +12,12 @@ def test_syntax_error(v):
     assert int(v.report()) == ExitCode.InvalidInput
 
 
+def test_invalid_input_takes_precedence_over_dead_code(v):
+    v.scan("unused = 1")
+    v.scan("foo bar")
+    assert v.report() == ExitCode.InvalidInput
+
+
 def test_null_byte(v):
     v.scan("\x00")
     assert int(v.report()) == ExitCode.InvalidInput

@@ -374,7 +374,8 @@ class Vulture(ast.NodeVisitor):
                 else item.get_report(add_size=sort_by_size),
                 force=True,
             )
-            self.exit_code = ExitCode.DeadCode
+            if self.exit_code == ExitCode.NoDeadCode:
+                self.exit_code = ExitCode.DeadCode
         return self.exit_code
 
     @property
