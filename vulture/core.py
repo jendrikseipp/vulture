@@ -631,6 +631,15 @@ class Vulture(ast.NodeVisitor):
                 if utils.is_ast_string(elt):
                     self.used_names.add(elt.value)
 
+    def visit_AugAssign(self, node):
+        # Augmented assignments read their target: "x += 1" and
+        # "obj.x += 1" are equivalent to "x = x + 1" and
+        # "obj.x = obj.x + 1", which count as uses of "x".
+        if isinstance(node.target, ast.Name):
+            self.used_names.add(node.target.id)
+        elif isinstance(node.target, ast.Attribute):
+            self.used_names.add(node.target.attr)
+
     def visit_MatchClass(self, node):
         for kwd_attr in node.kwd_attrs:
             self.used_names.add(kwd_attr)
