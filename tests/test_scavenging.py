@@ -156,6 +156,22 @@ foo.bar = 2
     check(v.unused_attrs, ["bar", "bar"])
 
 
+def test_attribute_augmented_assignment(v):
+    # Augmented assignments read their target, so "self.count += 1"
+    # counts as a use of "count", just like "self.count = self.count + 1".
+    v.scan(
+        """\
+class Counter:
+    def __init__(self):
+        self.count = 0
+
+    def inc(self):
+        self.count += 1
+"""
+    )
+    check(v.unused_attrs, [])
+
+
 def test_ignored_attributes(v):
     v.scan(
         """\
@@ -402,6 +418,18 @@ def test_variable5(v):
     check(v.defined_vars, ["a", "b"])
     check(v.used_names, ["a", "func"])
     check(v.unused_vars, ["b"])
+
+
+def test_variable_augmented_assignment(v):
+    # Augmented assignments read their target, so "x += 1" counts as a
+    # use of "x", just like "x = x + 1".
+    v.scan(
+        """\
+def inc(x):
+    x += 1
+"""
+    )
+    check(v.unused_vars, [])
 
 
 def test_ignored_variables(v):
