@@ -7,14 +7,27 @@ class Reachability:
     def __init__(self, report):
         self._report = report
         self._no_fall_through_nodes = set()
-        # Node classes that none of the branches in visit() handle. The
-        # branches only check the class of the node, so later nodes of these
-        # classes can be skipped.
-        self._unhandled_node_classes = set()
+        self._handled_node_types = {
+            ast.AsyncFor,
+            ast.AsyncFunctionDef,
+            ast.AsyncWith,
+            ast.Break,
+            ast.Continue,
+            ast.For,
+            ast.FunctionDef,
+            ast.If,
+            ast.IfExp,
+            ast.Module,
+            ast.Raise,
+            ast.Return,
+            ast.Try,
+            ast.While,
+            ast.With,
+        }
 
     def visit(self, node):
         """When called, all children of this node have already been visited."""
-        if node.__class__ in self._unhandled_node_classes:
+        if node.__class__ not in self._handled_node_types:
             return
         if isinstance(node, (ast.Break, ast.Continue, ast.Return, ast.Raise)):
             self._mark_as_no_fall_through(node)
@@ -41,7 +54,10 @@ class Reachability:
         elif isinstance(node, ast.Try):
             self._handle_reachability_try(node)
         else:
-            self._unhandled_node_classes.add(node.__class__)
+            raise AssertionError(
+                f"no branch handles {node.__class__.__name__}, but it is in"
+                " _handled_node_types"
+            )
 
     def reset(self):
         self._no_fall_through_nodes = set()
