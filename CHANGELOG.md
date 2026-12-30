@@ -9,7 +9,7 @@
 * Honor space-separated codes in `# noqa` comments (e.g., `# noqa: E402 F401`), like flake8 and Ruff.
 * Test the pint whitelist on Python 3.13 and newer again: pint 0.24.4 fixed the incompatibility (Pierre-Yves Le Borgne).
 * Declare the license as an SPDX expression (PEP 639) and require setuptools 77 or newer to build. setuptools deprecates the license table and the license classifier, and stops supporting them after 2027-02-18 (Pierre-Yves Le Borgne).
-* Walk the syntax tree faster, which makes Vulture about 20% faster (Pierre-Yves Le Borgne).
+* Walk the syntax tree faster, which makes Vulture 11% to 17% faster (Pierre-Yves Le Borgne).
 
 # 2.16 (2026-03-25)
 
