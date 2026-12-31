@@ -4,10 +4,6 @@ name: Primer
 # The report is on the summary page of the workflow run.
 on: pull_request
 
-concurrency:
-  group: primer-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
-
 permissions:
   contents: read
 

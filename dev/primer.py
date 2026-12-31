@@ -10,7 +10,6 @@ differences as Markdown and exit with 1 if the new version crashes.
 import argparse
 import difflib
 import os
-import signal
 import subprocess
 import sys
 import tempfile
@@ -39,50 +38,34 @@ def install_vulture(revision, env_dir):
 
 
 def check_out(project, project_dir):
+    """Clone the pinned commit. The --revision option needs Git 2.49."""
     url = f"https://github.com/{project['repo']}.git"
-    commit = project["commit"]
-    git = ["git", "-C", project_dir]
-    subprocess.run([*git, "init", "--quiet"], check=True)
-    # Reuse commits from earlier runs.
-    if subprocess.run(
-        [*git, "cat-file", "-e", commit], stderr=subprocess.DEVNULL
-    ).returncode:
-        subprocess.run(
-            [*git, "fetch", "--quiet", "--depth=1", url, commit], check=True
-        )
-    subprocess.run(
-        [*git, "checkout", "--quiet", "--force", commit], check=True
-    )
+    git = ["git", "-c", "advice.detachedHead=false"]
+    options = ["--quiet", "--depth=1", f"--revision={project['commit']}"]
+    subprocess.run([*git, "clone", *options, url, project_dir], check=True)
 
 
 def run_vulture(project, project_dir, env_dir):
     """Return the output and whether Vulture crashed or timed out."""
     path = f"{env_dir / 'bin'}{os.pathsep}{os.environ['PATH']}"
-    process = subprocess.Popen(
-        project["command"],
-        shell=True,
+    process = subprocess.run(
+        ["timeout", "--verbose", str(TIMEOUT), "sh", "-c", project["command"]],
         cwd=project_dir,
         env={**os.environ, "PATH": path, "VIRTUAL_ENV": str(env_dir)},
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
-        start_new_session=True,
     )
-    try:
-        output, _ = process.communicate(timeout=TIMEOUT)
-    except subprocess.TimeoutExpired:
-        os.killpg(process.pid, signal.SIGKILL)
-        output, _ = process.communicate()
-        return f"{output}\nTimeout after {TIMEOUT} seconds", True
-    crashed = "Traceback (most recent call last)" in output
-    return output.replace(str(env_dir), "venv"), crashed
+    output = process.stdout.replace(str(env_dir), "venv")
+    timed_out = process.returncode == 124
+    return output, timed_out or "Traceback (most recent call last)" in output
 
 
 def compare(project):
     """Return the report section and whether the new version crashed."""
-    project_dir = WORK_DIR / project["repo"].replace("/", "--")
-    project_dir.mkdir(exist_ok=True)
-    check_out(project, project_dir)
+    project_dir = WORK_DIR / project["commit"]
+    if not project_dir.exists():
+        check_out(project, project_dir)
     with ThreadPoolExecutor() as executor:
         (old, _), (new, crashed) = executor.map(
             lambda name: run_vulture(project, project_dir, WORK_DIR / name),
