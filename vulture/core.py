@@ -695,6 +695,10 @@ def main():
         ignore_decorators=config["ignore_decorators"],
     )
     vulture.scavenge(config["paths"], exclude=config["exclude"])
+    if config["make_whitelist"]:
+        # The whitelist is a Python file, which Python reads as UTF-8. A
+        # redirected stdout may use another encoding, e.g. cp1252 on Windows.
+        sys.stdout.reconfigure(encoding="utf-8", errors=sys.stdout.errors)
     sys.exit(
         vulture.report(
             min_confidence=config["min_confidence"],

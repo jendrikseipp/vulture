@@ -1,6 +1,7 @@
 # 2.17 (unreleased)
 
 * Add support for Python 3.15 and drop 3.9 (Hugo van Kemenade, #416).
+* Write `--make-whitelist` output as UTF-8, so that whitelists with non-ASCII names work on Windows (RahifMansoor).
 * Drop support for Python 3.10, which is end-of-life, and with it the `tomli` dependency.
 * Report an out-of-range `--min-confidence` as a usage error instead of a traceback.
 * Ignore empty `--exclude` patterns instead of excluding every file.
