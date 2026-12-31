@@ -126,3 +126,21 @@ def test_make_whitelist_non_utf8_stdout(tmp_path, name):
         call_vulture([str(module), str(whitelist)], env=env)
         == ExitCode.NoDeadCode
     )
+
+
+def test_make_whitelist_replaced_stdout(tmp_path, monkeypatch):
+    """A stdout without reconfigure(), e.g. io.StringIO, must still work."""
+    import io
+
+    from vulture import core
+
+    module = tmp_path / "module.py"
+    module.write_text("def unused():\n    pass\n", encoding="utf-8")
+    out = io.StringIO()
+    monkeypatch.setattr(sys, "stdout", out)
+    monkeypatch.setattr(
+        sys, "argv", ["vulture", str(module), "--make-whitelist"]
+    )
+    with pytest.raises(SystemExit):
+        core.main()
+    assert out.getvalue().startswith("unused  #")
