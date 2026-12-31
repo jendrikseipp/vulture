@@ -1,3 +1,5 @@
+import pytest
+
 from vulture.utils import ExitCode
 
 from . import check, v
@@ -538,6 +540,22 @@ class OtherClass:
     check(v.unused_funcs, ["other_func"])
     check(v.unused_methods, [])
     check(v.unused_vars, [])
+
+
+@pytest.mark.parametrize(
+    "filename, unused_funcs",
+    [
+        ("testtools/runner.py", ["test_func"]),
+        ("tests/runner.py", []),
+        ("test/runner.py", []),
+        ("dir/test_a.py", []),
+        ("dir/a_test.py", []),
+        ("dir/a-test.py", []),
+    ],
+)
+def test_test_file_detection(v, filename, unused_funcs):
+    v.scan("def test_func():\n    pass\n", filename=filename)
+    check(v.unused_funcs, unused_funcs)
 
 
 def test_async_function_name_in_test_file(v):
