@@ -12,6 +12,7 @@
 * Don't report code after a `while True` loop as unreachable when the `else` block of a nested loop breaks out of it (Pierre-Yves Le Borgne, #436).
 * Don't report unreachable code with a `yield` if removing it turns a generator into a regular function (Apoorv Darshan, #422, #423).
 * Consider names in augmented (`__all__ += [...]`) and annotated (`__all__: list = [...]`) assignments to `__all__` as used (Vincent Gao, #421).
+* Honor `# noqa: F401` on individual lines of multi-line imports (Boulea7, #465).
 
 # 2.17 (2026-12-31)
 
