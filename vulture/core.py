@@ -326,12 +326,9 @@ class Vulture(ast.NodeVisitor):
             )
             self.exit_code = ExitCode.InvalidInput
         else:
-            # When parsing type comments, visiting can throw SyntaxError.
             try:
                 with utils.deep_recursion():
                     self.visit(node)
-            except SyntaxError as err:
-                handle_syntax_error(err)
             except RecursionError:
                 handle_recursion_error()
 
@@ -802,9 +799,13 @@ class Vulture(ast.NodeVisitor):
                 if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
                 else "eval"
             )
-            self.visit(
-                ast.parse(type_comment, filename="<type_comment>", mode=mode)
-            )
+            try:
+                type_node = ast.parse(type_comment, mode=mode)
+            except SyntaxError:
+                # For example, "size = 10  # type: 1 byte".
+                self._log(f'Ignoring invalid type comment "{type_comment}"')
+            else:
+                self.visit(type_node)
 
     def generic_visit(self, node):
         """Called if no explicit visitor function exists for a node."""

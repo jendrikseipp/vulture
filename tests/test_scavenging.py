@@ -974,14 +974,19 @@ for x in []:  # type: Any
 def test_invalid_type_comment(v):
     v.scan(
         """\
+import os
+
 def bad():
     # type: bogus
     pass
+
+size = 10  # type: 1 byte
 bad()
+print(os, size)
 """
     )
 
-    assert v.exit_code == ExitCode.InvalidInput
+    assert v.report() == ExitCode.NoDeadCode
 
 
 def test_comments_that_are_not_type_comments(v):
