@@ -1,0 +1,115 @@
+# Projects for primer.py. Commands run in the root directory of the project and
+# do what the project does in the given file. Call the project's own script or
+# make target if it uses the installed Vulture version. Settings in
+# [tool.vulture] apply automatically, so don't repeat them here.
+
+[[projects]]
+repo = "numpy/numpy"
+commit = "099e070234afc2d70d46e489a9067753dd7f465d"
+# .github/workflows/linux.yml
+command = "vulture . --min-confidence 100 --exclude doc/,vendored-meson/ | grep 'unreachable'"
+
+[[projects]]
+repo = "pandas-dev/pandas"
+commit = "6a62687c20d5b8421cf86fed6cde04e84a9209a1"
+# .pre-commit-config.yaml
+command = "git ls-files '*.py' | xargs python scripts/run_vulture.py"
+
+[[projects]]
+repo = "emscripten-core/emscripten"
+commit = "a7499f686c1d8d4068d4d0620fcf412908d6dcda"
+# .circleci/config.yml
+command = "vulture . --min-confidence 100"
+
+[[projects]]
+repo = "prowler-cloud/prowler"
+commit = "561d6f9805391e2eb954b61c0f575d3be23cbd97"
+# .github/workflows/sdk-security.yml and api-security.yml
+command = """
+vulture --exclude ".venv,contrib,api,ui" --min-confidence 100 .
+cd api
+vulture --exclude "contrib,tests,conftest.py,.venv" --min-confidence 100 .
+"""
+
+[[projects]]
+repo = "redis/redis-py"
+commit = "c1cf11f90790154ce94d09da017d3a52b89c7615"
+# tasks.py
+command = "vulture redis whitelist.py --min-confidence 80"
+
+[[projects]]
+repo = "LibrePhotos/librephotos"
+commit = "c7a6a9e3a3ffb9bc637478d37263d6d00c1ad377"
+# .github/workflows/lint-backend.yml
+command = "cd apps/backend && python scripts/check_dead_code.py"
+
+[[projects]]
+repo = "EstrellaXD/Auto_Bangumi"
+commit = "84f93f64598d630c09f6fd705c79584fb9deb96d"
+# .github/workflows/build.yml
+command = "cd backend && vulture"
+
+[[projects]]
+repo = "facebook/PathPicker"
+commit = "c1dd1f7fc4dae5aa807218cf086942f1c9241783"
+# .github/workflows/ci.yml
+command = "vulture src"
+
+[[projects]]
+repo = "IBM/mcp-context-forge"
+commit = "336b7f350acc61550cbad85779355df455d55fa8"
+# .github/workflows/lint.yml
+command = """
+for target in mcpgateway plugins; do
+  vulture $target --min-confidence 80 --exclude "*_pb2.py,*_pb2_grpc.py"
+done
+"""
+
+[[projects]]
+repo = "giampaolo/psutil"
+commit = "6cd3813ef66d6f71b7cad24f8d2a731b5a2ee50c"
+command = 'make vulture VENV="$VIRTUAL_ENV"'
+
+[[projects]]
+repo = "qtile/qtile"
+commit = "621e266cf0440fee2d7ceb4e52ae6f59fe26924d"
+# pyproject.toml
+command = "vulture"
+
+[[projects]]
+repo = "mne-tools/mne-python"
+commit = "e15aa6dd13a8fc555146954fb90cbf1df5d33b53"
+# .github/workflows/autofix.yml
+command = "vulture"
+
+[[projects]]
+repo = "evroon/bracket"
+commit = "c8160302033a80f4d7791ef8a2e782df09911b5e"
+# .github/workflows/backend.yml
+command = """
+cd backend
+vulture | grep "unused function\\|unused class\\|unused method"
+"""
+
+[[projects]]
+repo = "Guard-Core/fastapi-guard"
+commit = "1786663962858e37e6a6389c63ca91a87d2c4827"
+# Makefile
+command = "vulture"
+
+[[projects]]
+repo = "selfcustody/krux"
+commit = "eeef77de16c8f811e1f19595039cbcc135d624a2"
+# pyproject.toml
+command = "vulture src vulture_whitelist.py"
+
+[[projects]]
+repo = "AI-Planning/pddl"
+commit = "c9db848f0c5bb1db9ab92c1ec10f652818f8f99b"
+command = "make vulture"
+
+[[projects]]
+repo = "jendrikseipp/vulture"
+commit = "b3ab97f66f042577b96abe0d435389f40f1cc116"
+# .github/workflows/main.yml
+command = "vulture vulture/ tests/"
