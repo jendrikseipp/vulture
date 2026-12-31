@@ -379,8 +379,20 @@ class Vulture(ast.NodeVisitor):
                     # Most imported modules don't have a whitelist.
                     continue
                 assert module_data is not None
-                module_string = module_data.decode("utf-8")
-                self.scan(module_string, filename=path)
+                self._apply_bundled_whitelist(module_data.decode("utf-8"))
+
+    def _apply_bundled_whitelist(self, code):
+        """
+        Mark the last name of each whitelist entry as used.
+
+        For example, "threading.Thread.daemon" only whitelists "daemon".
+        Also marking "threading" and "Thread" as used would hide unused
+        imports of these names.
+        """
+        for statement in ast.parse(code).body:
+            if isinstance(statement, ast.Expr):
+                assert isinstance(statement.value, ast.Attribute)
+                self.used_names.add(statement.value.attr)
 
     def get_unused_code(
         self, min_confidence=0, sort_by_size=False
