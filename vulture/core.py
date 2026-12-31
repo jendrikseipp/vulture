@@ -28,6 +28,14 @@ PYTEST_METHOD_NAMES = {
     "teardown_method",
 }
 
+# Functions with these decorators usually only declare a signature.
+STUB_DECORATORS = [
+    "@abstractmethod",
+    "@*.abstractmethod",
+    "@overload",
+    "@*.overload",
+]
+
 ERROR_CODES = {
     "attribute": "V101",
     "class": "V102",
@@ -125,12 +133,20 @@ def _is_stub_statement(node):
     return False
 
 
-def _is_stub_function(node):
+def _is_stub_function(node, decorator_names):
     """
-    Return True if the function body only contains a docstring, "..." or
-    "raise NotImplementedError".
+    Return True if the function only declares a signature, i.e., if its body
+    only contains a docstring, "..." or "raise NotImplementedError".
+
+    Since "pass" can also be a real no-op implementation, only accept it for
+    abstract methods and overloads.
     """
-    return all(_is_stub_statement(statement) for statement in node.body)
+    allow_pass = any(_match(name, STUB_DECORATORS) for name in decorator_names)
+    return all(
+        _is_stub_statement(statement)
+        or (allow_pass and isinstance(statement, ast.Pass))
+        for statement in node.body
+    )
 
 
 class Item:
@@ -642,7 +658,7 @@ class Vulture(ast.NodeVisitor):
 
         # Stub functions (e.g., abstract methods, protocol methods and
         # overloads) can't use their arguments, so ignore them.
-        if _is_stub_function(node):
+        if _is_stub_function(node, decorator_names):
             self._log(f'Ignoring arguments of stub {typ} "{node.name}"')
         else:
             self._define_arguments(node)

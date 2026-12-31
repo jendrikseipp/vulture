@@ -764,6 +764,55 @@ class Base:
     check(v.unused_methods, ["start", "stop"])
 
 
+def test_stub_function_args_pass(v):
+    v.scan(
+        """\
+import abc
+import typing
+from abc import abstractmethod
+from typing import overload
+
+class Base(abc.ABC):
+    @abc.abstractmethod
+    def start(self, arg1):
+        pass
+
+    @classmethod
+    @abstractmethod
+    async def stop(cls, arg2):
+        \"\"\"Stop with arg2.\"\"\"
+        pass
+
+@overload
+def convert(arg3: int): pass
+@typing.overload
+def convert(arg3: str): pass
+
+@abstractmethod
+def not_only_pass(arg4):
+    pass
+    return 42
+
+@other.decorator
+def other(arg5):
+    pass
+"""
+    )
+    check(v.unused_vars, ["arg4", "arg5"])
+
+
+def test_stub_function_annotations_and_defaults_are_used(v):
+    v.scan(
+        """\
+from foo import Bar, Baz, default
+
+def stub(arg: Bar = default) -> Baz: ...
+"""
+    )
+    check(v.unused_imports, [])
+    check(v.unused_vars, [])
+
+
 def test_non_stub_function_args(v):
     v.scan(
         """\
