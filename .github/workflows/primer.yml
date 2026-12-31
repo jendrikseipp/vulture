@@ -1,0 +1,31 @@
+name: Primer
+
+# Show how a pull request changes Vulture's output on projects that use Vulture.
+# The report is on the summary page of the workflow run.
+on: pull_request
+
+permissions:
+  contents: read
+
+jobs:
+  primer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        # Fetch the merge commit and its parents.
+        fetch-depth: 2
+        persist-credentials: false
+
+    - name: Set up Python
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: '3.15'
+
+    - name: Compare output to main branch
+      # Bash fails if any command in a pipeline fails.
+      shell: bash
+      # HEAD^1 is the main branch, HEAD is the pull request merged into it.
+      run: python dev/primer.py HEAD^1 HEAD | tee "$GITHUB_STEP_SUMMARY"
