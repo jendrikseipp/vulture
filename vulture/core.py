@@ -292,7 +292,8 @@ class Vulture(ast.NodeVisitor):
             )
         except SyntaxError as err:
             handle_syntax_error(err)
-        except RecursionError:
+        except (MemoryError, RecursionError):
+            # The parser raises MemoryError if its own stack overflows.
             handle_recursion_error()
         except ValueError as err:
             # ValueError is raised if source contains null bytes.
@@ -305,7 +306,8 @@ class Vulture(ast.NodeVisitor):
         else:
             # When parsing type comments, visiting can throw SyntaxError.
             try:
-                self.visit(node)
+                with utils.deep_recursion():
+                    self.visit(node)
             except SyntaxError as err:
                 handle_syntax_error(err)
             except RecursionError:
