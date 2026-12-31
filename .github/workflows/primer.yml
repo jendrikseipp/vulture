@@ -31,4 +31,5 @@ jobs:
     - name: Compare output to main branch
       # Bash fails if any command in a pipeline fails.
       shell: bash
+      # HEAD^1 is the main branch, HEAD is the pull request merged into it.
       run: python dev/primer.py HEAD^1 HEAD | tee "$GITHUB_STEP_SUMMARY"
