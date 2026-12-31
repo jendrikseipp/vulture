@@ -794,6 +794,42 @@ foo(1, 2)
     check(v.unused_funcs, [])
 
 
+def test_match_capture_variables(v):
+    v.scan(
+        """\
+match input():
+    case ["alias", 1] as unused_alias:
+        pass
+    case ["capture", unused_capture]:
+        pass
+    case ["sequence", *unused_items]:
+        pass
+    case {"kind": "mapping", **unused_rest}:
+        pass
+    case {"kind": value, "other": _ignored}:
+        print(value)
+    case [*_]:
+        pass
+    case _:
+        pass
+"""
+    )
+    check(
+        v.unused_vars,
+        ["unused_alias", "unused_capture", "unused_items", "unused_rest"],
+    )
+    check(
+        v.defined_vars,
+        [
+            "unused_alias",
+            "unused_capture",
+            "unused_items",
+            "unused_rest",
+            "value",
+        ],
+    )
+
+
 def test_match_class_simple(v):
     v.scan(
         """\
