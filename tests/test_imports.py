@@ -83,6 +83,20 @@ def test_bundled_whitelist_does_not_hide_unused_import(v, tmp_path):
     ]
 
 
+def test_bundled_whitelist_does_not_hide_unused_from_import(v, tmp_path):
+    module = tmp_path / "module.py"
+    module.write_text(
+        """\
+import threading
+from threading import Thread
+
+threading.active_count()
+"""
+    )
+    v.scavenge([module])
+    check(v.unused_imports, ["Thread"])
+
+
 def test_nested_import(v):
     v.scan(
         """\
