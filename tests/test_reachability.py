@@ -853,3 +853,52 @@ def test_handled_node_type_without_branch(v):
     v.reachability._handled_node_types.add(ast.Pass)
     with pytest.raises(AssertionError, match="Pass"):
         v.scan("pass\n")
+
+
+@pytest.mark.parametrize(
+    "function, loop",
+    [
+        ("def", "for item in items"),
+        ("async def", "async for item in items"),
+        ("def", "while condition"),
+    ],
+)
+def test_unreachable_in_loop_else_block(v, function, loop):
+    v.scan(
+        f"""\
+{function} foo():
+    {loop}:
+        pass
+    else:
+        return
+        print("unreachable")
+"""
+    )
+    check_unreachable(v, 6, 1, "return")
+
+
+def test_unreachable_in_while_true_else_block(v):
+    v.scan(
+        """\
+def foo():
+    while True:
+        return
+    else:
+        return
+        print("unreachable")
+"""
+    )
+    check_unreachable(v, 5, 2, "else")
+
+
+def test_unreachable_in_case_block(v):
+    v.scan(
+        """\
+def foo():
+    match command:
+        case "stop":
+            return
+            print("unreachable")
+"""
+    )
+    check_unreachable(v, 5, 1, "return")
