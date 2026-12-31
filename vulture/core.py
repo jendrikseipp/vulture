@@ -519,10 +519,12 @@ class Vulture(ast.NodeVisitor):
             # We can't easily detect when "os.path" is used.
             name = name_and_alias.name.partition(".")[0]
             alias = name_and_alias.asname
-            # Check continued import names on their own lines, too.
-            if name_and_alias.lineno == node.lineno or not noqa.ignore_line(
+            if noqa.ignore_line(
                 self.noqa_lines, name_and_alias.lineno, ERROR_CODES["import"]
             ):
+                # For example, "Decimal,  # noqa: F401" in a multi-line import.
+                self._log(f'Ignoring import "{alias or name}"')
+            else:
                 self._define(
                     self.defined_imports,
                     alias or name,
