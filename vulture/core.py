@@ -28,6 +28,14 @@ PYTEST_METHOD_NAMES = {
     "teardown_method",
 }
 
+# Functions with these decorators usually only declare a signature.
+STUB_DECORATORS = [
+    "@abstractmethod",
+    "@*.abstractmethod",
+    "@overload",
+    "@*.overload",
+]
+
 ERROR_CODES = {
     "attribute": "V101",
     "class": "V102",
@@ -110,6 +118,34 @@ def _ignore_variable(filename, varname):
         varname in IGNORED_VARIABLE_NAMES
         or (varname.startswith("_") and not varname.startswith("__"))
         or _is_special_name(varname)
+    )
+
+
+def _is_stub_statement(node):
+    if isinstance(node, ast.Expr):
+        # Docstring or "...".
+        return isinstance(node.value, ast.Constant) and (
+            isinstance(node.value.value, str) or node.value.value is Ellipsis
+        )
+    if isinstance(node, ast.Raise) and node.exc is not None:
+        exc = node.exc.func if isinstance(node.exc, ast.Call) else node.exc
+        return isinstance(exc, ast.Name) and exc.id == "NotImplementedError"
+    return False
+
+
+def _is_stub_function(node, decorator_names):
+    """
+    Return True if the function only declares a signature, i.e., if its body
+    only contains a docstring, "..." or "raise NotImplementedError".
+
+    Since "pass" can also be a real no-op implementation, only accept it for
+    abstract methods and overloads.
+    """
+    allow_pass = any(_match(name, STUB_DECORATORS) for name in decorator_names)
+    return all(
+        _is_stub_statement(statement)
+        or (allow_pass and isinstance(statement, ast.Pass))
+        for statement in node.body
     )
 
 
@@ -223,6 +259,9 @@ class Vulture(ast.NodeVisitor):
             confidence=100,
         )
         self.reachability = Reachability(report=report)
+        # Node class -> (its visit_* method or None, whether the class has a
+        # type_comment field).
+        self._node_class_info = {}
 
     def scan(self, code, filename=""):
         filename = Path(filename)
@@ -495,9 +534,18 @@ class Vulture(ast.NodeVisitor):
             ignore=_ignore_variable,
         )
 
-    def visit_arg(self, node):
-        """Function argument"""
-        self._define_variable(node.arg, node, confidence=100)
+    def _define_arguments(self, node):
+        """Define the arguments of a function or lambda."""
+        args = node.args
+        for arg in [
+            *args.posonlyargs,
+            *args.args,
+            args.vararg,
+            *args.kwonlyargs,
+            args.kwarg,
+        ]:
+            if arg is not None:
+                self._define_variable(arg.arg, arg, confidence=100)
 
     def visit_AsyncFunctionDef(self, node):
         return self.visit_FunctionDef(node)
@@ -622,6 +670,16 @@ class Vulture(ast.NodeVisitor):
                 self.defined_funcs, node.name, node, ignore=_ignore_function
             )
 
+        # Stub functions (e.g., abstract methods, protocol methods and
+        # overloads) can't use their arguments, so ignore them.
+        if _is_stub_function(node, decorator_names):
+            self._log(f'Ignoring arguments of stub {typ} "{node.name}"')
+        else:
+            self._define_arguments(node)
+
+    def visit_Lambda(self, node):
+        self._define_arguments(node)
+
     def visit_Import(self, node):
         self._add_aliases(node)
 
@@ -655,8 +713,13 @@ class Vulture(ast.NodeVisitor):
 
         self.reachability.visit(node)
 
-        method = "visit_" + node.__class__.__name__
-        visitor = getattr(self, method, None)
+        node_class = node.__class__
+        try:
+            visitor, has_type_comment = self._node_class_info[node_class]
+        except KeyError:
+            visitor = getattr(self, "visit_" + node_class.__name__, None)
+            has_type_comment = "type_comment" in node_class._fields
+            self._node_class_info[node_class] = visitor, has_type_comment
         if self.verbose:
             lineno = getattr(node, "lineno", 1)
             line = self.code[lineno - 1] if self.code else ""
@@ -664,9 +727,9 @@ class Vulture(ast.NodeVisitor):
         if visitor:
             visitor(node)
 
-        # There isn't a clean subset of node types that might have type
-        # comments, so just check all of them.
-        type_comment = getattr(node, "type_comment", None)
+        type_comment = (
+            getattr(node, "type_comment", None) if has_type_comment else None
+        )
         if type_comment is not None:
             mode = (
                 "func_type"

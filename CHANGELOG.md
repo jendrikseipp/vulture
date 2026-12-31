@@ -1,13 +1,21 @@
-# 2.17 (unreleased)
+# 2.18 (unreleased)
 
-* Add support for Python 3.15 and drop 3.9 (Hugo van Kemenade, #416).
-* Drop support for Python 3.10, which is end-of-life, and with it the `tomli` dependency.
-* Report an out-of-range `--min-confidence` as a usage error instead of a traceback.
-* Ignore empty `--exclude` patterns instead of excluding every file.
-* Skip directories ending in `.py` when collecting Python files.
-* Report a file that cannot be read as an error instead of a traceback.
-* Report code that is too deeply nested for analysis as invalid input instead of aborting with a `RecursionError` (#358).
-* Keep the invalid input exit code when dead code is also found.
+* Ignore arguments of functions whose body only contains a docstring, `...` or `raise NotImplementedError`, such as abstract methods, protocol methods and overloads. For abstract methods and overloads, also accept `pass` (Pierre-Yves Le Borgne, #309, #317, #435).
+* Report code that is too deeply nested for analysis as invalid input instead of aborting with a `RecursionError` (zq9hlt0, #358, #456).
+* Keep the invalid input exit code when dead code is also found (zq9hlt0, #456).
+
+# 2.17 (2026-12-31)
+
+* Add support for Python 3.15 (Hugo van Kemenade, #416).
+* Drop support for Python 3.9 and 3.10, and with it the `tomli` dependency (Hugo van Kemenade and Pierre-Yves Le Borgne, #416, #454).
+* Make Vulture 11% to 17% faster by walking the syntax tree more efficiently (Pierre-Yves Le Borgne, #482).
+* Honor space-separated codes in `# noqa` comments (e.g., `# noqa: E402 F401`), like flake8 and Ruff (vinilpolepalli, #457).
+* Ignore empty `--exclude` patterns instead of excluding every file (Vincent, #429).
+* Skip directories ending in `.py` when collecting Python files (Don Yin, #442).
+* Report out-of-range `--min-confidence` values as a usage error instead of a traceback (Vincent, #428).
+* Report unreadable files as an error instead of a traceback (QianEric, #451).
+* Declare the license as an SPDX expression (PEP 639) and require setuptools 77 or newer for building (Pierre-Yves Le Borgne, #481).
+* Test the pint whitelist on Python 3.13 and newer again (Pierre-Yves Le Borgne, #459).
 
 # 2.16 (2026-03-25)
 
