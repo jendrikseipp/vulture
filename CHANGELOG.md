@@ -7,6 +7,7 @@
 * Report unused imports of modules and names that occur in bundled whitelists, e.g., `import sys` (r00tkrnl, #477, #478).
 * Treat deprecation warnings as errors in the tests again: pytest ignored the setting in `tox.ini` because `pyproject.toml` also configures pytest (Pierre-Yves Le Borgne).
 * Ignore pytest fixtures with `autouse=True` (ychampion, #382, #446).
+* Don't report code after a `while True` loop as unreachable when the `else` block of a nested loop breaks out of it (Pierre-Yves Le Borgne, #436).
 
 # 2.17 (2026-12-31)
 
