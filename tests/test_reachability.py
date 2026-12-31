@@ -1,3 +1,7 @@
+import ast
+
+import pytest
+
 from . import check_multiple_unreachable, check_unreachable, v
 
 assert v  # Silence pyflakes
@@ -891,3 +895,9 @@ def foo(items):
 """
     )
     check_unreachable(v, 7, 1, "while")
+
+
+def test_handled_node_type_without_branch(v):
+    v.reachability._handled_node_types.add(ast.Pass)
+    with pytest.raises(AssertionError, match="Pass"):
+        v.scan("pass\n")
