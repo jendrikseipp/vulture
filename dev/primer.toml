@@ -71,6 +71,17 @@ commit = "6cd3813ef66d6f71b7cad24f8d2a731b5a2ee50c"
 command = 'make vulture VENV="$VIRTUAL_ENV"'
 
 [[projects]]
+repo = "Tracer-Cloud/opensre"
+commit = "ea2a8899888a1844c83af98ce4354eb19b4445ac"
+command = "make vulture"
+
+[[projects]]
+repo = "dj-bolt/django-bolt"
+commit = "40af7abe40049598547fd63e83868d2c0a5fcea5"
+# justfile (calls "uv run vulture", which uses the project's own version)
+command = "vulture python/ --min-confidence 60"
+
+[[projects]]
 repo = "qtile/qtile"
 commit = "621e266cf0440fee2d7ceb4e52ae6f59fe26924d"
 # pyproject.toml
