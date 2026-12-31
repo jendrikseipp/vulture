@@ -136,3 +136,7 @@ parallel = true
 
 [tool.pytest.ini_options]
 addopts = "--cov vulture --cov-report=html --cov-report=term --cov-report=xml --cov-append"
+filterwarnings = [
+  "error::DeprecationWarning",
+  "error::PendingDeprecationWarning",
+]
