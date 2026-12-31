@@ -6,6 +6,7 @@
 * Ignore empty `--exclude` patterns instead of excluding every file.
 * Skip directories ending in `.py` when collecting Python files.
 * Report a file that cannot be read as an error instead of a traceback.
+* Don't report special functions such as `__getattr__` and `__init_subclass__` as unused.
 * Honor space-separated codes in `# noqa` comments (e.g., `# noqa: E402 F401`), like flake8 and Ruff.
 * Test the pint whitelist on Python 3.13 and newer again: pint 0.24.4 fixed the incompatibility (Pierre-Yves Le Borgne).
 * Declare the license as an SPDX expression (PEP 639) and require setuptools 77 or newer to build. setuptools deprecates the license table and the license classifier, and stops supporting them after 2027-02-18 (Pierre-Yves Le Borgne).
