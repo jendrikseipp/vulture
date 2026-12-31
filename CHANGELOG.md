@@ -3,6 +3,7 @@
 * Ignore arguments of functions whose body only contains a docstring, `...` or `raise NotImplementedError`, such as abstract methods, protocol methods and overloads. For abstract methods and overloads, also accept `pass` (Pierre-Yves Le Borgne, #309, #317, #435).
 * Analyze deeply nested code instead of aborting with a `RecursionError`. If the code is too deeply nested for Python's parser, report it as invalid input (zq9hlt0, #358, #456).
 * Keep the invalid input exit code when dead code is also found (zq9hlt0, #456).
+* Report unused imports of modules and names that occur in bundled whitelists, e.g., `import sys` (r00tkrnl, #477, #478).
 * Treat deprecation warnings as errors in the tests again: pytest ignored the setting in `tox.ini` because `pyproject.toml` also configures pytest (Pierre-Yves Le Borgne).
 
 # 2.17 (2026-12-31)
