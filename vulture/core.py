@@ -244,6 +244,7 @@ class Vulture(ast.NodeVisitor):
         self.unreachable_code = get_list("unreachable_code")
 
         self.used_names = utils.LoggingSet("name", self.verbose)
+        self.imported_modules = set()
 
         self.ignore_names = ignore_names or []
         self.ignore_decorators = ignore_decorators or []
@@ -362,8 +363,12 @@ class Vulture(ast.NodeVisitor):
             else:
                 self.scan(module_string, filename=module)
 
-        unique_imports = {item.name for item in self.defined_imports}
-        for import_name in unique_imports:
+        # Also consider imported names since they may refer to modules, for
+        # example in "from compat import unittest".
+        module_names = self.imported_modules | {
+            item.name for item in self.defined_imports
+        }
+        for import_name in module_names:
             path = Path("whitelists") / (import_name + "_whitelist.py")
             if exclude_path(path):
                 self._log("Excluded whitelist:", path)
@@ -695,10 +700,17 @@ class Vulture(ast.NodeVisitor):
         self._define_arguments(node)
 
     def visit_Import(self, node):
+        # "import unittest.mock as mock" adds "unittest".
+        self.imported_modules.update(
+            alias.name.partition(".")[0] for alias in node.names
+        )
         self._add_aliases(node)
 
     def visit_ImportFrom(self, node):
         if node.module != "__future__":
+            if node.level == 0:
+                # "from unittest.mock import Mock" adds "unittest".
+                self.imported_modules.add(node.module.partition(".")[0])
             self._add_aliases(node)
 
     def visit_Name(self, node):

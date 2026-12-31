@@ -1,5 +1,6 @@
 # 2.18 (unreleased)
 
+* Load the bundled whitelists for `from` imports, aliased imports and ignored imports (Mark Colley, #469, #473).
 * Ignore arguments of functions whose body only contains a docstring, `...` or `raise NotImplementedError`, such as abstract methods, protocol methods and overloads. For abstract methods and overloads, also accept `pass` (Pierre-Yves Le Borgne, #309, #317, #435).
 * Analyze deeply nested code instead of aborting with a `RecursionError`. If the code is too deeply nested for Python's parser, report it as invalid input (zq9hlt0, #358, #456).
 * Keep the invalid input exit code when dead code is also found (zq9hlt0, #456).
