@@ -1,3 +1,5 @@
+import pytest
+
 from . import check, v
 
 assert v  # Silence pyflakes.
@@ -49,6 +51,52 @@ bar.Foo
     )
     check(v.defined_imports, ["Foo", "bar"])
     check(v.unused_imports, [])
+
+
+def test_unused_import_with_bundled_whitelist(v, tmp_path):
+    module = tmp_path / "module.py"
+    module.write_text("import sys\n")
+    v.scavenge([module])
+    assert [item.name for item in v.unused_imports] == ["sys"]
+
+
+def test_used_import_with_bundled_whitelist(v, tmp_path):
+    module = tmp_path / "module.py"
+    module.write_text("import sys\n\nsys.stderr\n")
+    v.scavenge([module])
+    assert v.unused_imports == []
+
+
+def test_bundled_whitelist_attributes_still_work(v, tmp_path):
+    module = tmp_path / "module.py"
+    module.write_text("import sys\n\nself.stderr = 1\n")
+    v.scavenge([module])
+    assert [item.name for item in v.unused_imports] == ["sys"]
+    assert v.unused_attrs == []
+
+
+def test_bundled_whitelist_does_not_hide_unused_import(v, tmp_path):
+    module = tmp_path / "module.py"
+    module.write_text("import ctypes\nfrom ctypes import _CFuncPtr\n")
+    v.scavenge([module])
+    assert sorted(item.name for item in v.unused_imports) == [
+        "_CFuncPtr",
+        "ctypes",
+    ]
+
+
+def test_bundled_whitelist_does_not_hide_unused_from_import(v, tmp_path):
+    module = tmp_path / "module.py"
+    module.write_text(
+        """\
+import threading
+from threading import Thread
+
+threading.active_count()
+"""
+    )
+    v.scavenge([module])
+    check(v.unused_imports, ["Thread"])
 
 
 def test_nested_import(v):
@@ -387,3 +435,38 @@ unused_var = 'monty'
     )
     check(v.unused_imports, [])
     check(v.unused_vars, ["unused_var"])
+
+
+@pytest.mark.parametrize(
+    "import_statement, base_class, unused_methods",
+    [
+        ("from unittest import TestCase", "TestCase", []),
+        ("import unittest as ut", "ut.TestCase", []),
+        ("import unittest  # noqa", "unittest.TestCase", []),
+        ("from .unittest import TestCase", "TestCase", ["setUp"]),
+    ],
+)
+def test_whitelist_for_imported_module(
+    v, tmp_path, import_statement, base_class, unused_methods
+):
+    module = tmp_path / "module.py"
+    module.write_text(
+        f"""\
+{import_statement}
+
+class Foo({base_class}):
+    def setUp(self):
+        pass
+
+Foo
+"""
+    )
+    v.scavenge([module])
+    check(v.unused_methods, unused_methods)
+
+
+def test_whitelist_for_from_import_does_not_hide_unused_import(v, tmp_path):
+    module = tmp_path / "module.py"
+    module.write_text("from unittest.mock import Mock\n")
+    v.scavenge([module])
+    check(v.unused_imports, ["Mock"])
