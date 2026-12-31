@@ -109,6 +109,60 @@ def foo():
     check_unreachable(v, 4, 2, "return")
 
 
+def test_unreachable_yield_in_ternary_is_kept(v):
+    v.scan(
+        """\
+def foo():
+    x = (yield) if False else 1
+    return x
+"""
+    )
+    assert v.unreachable_code == []
+
+
+def test_multiple_unreachable_yields_are_kept(v):
+    v.scan(
+        """\
+def foo():
+    if False:
+        yield 1
+    return
+    yield 2
+"""
+    )
+    assert v.unreachable_code == []
+
+
+def test_unreachable_yield_is_reported_if_function_stays_generator(v):
+    v.scan(
+        """\
+def foo():
+    yield 1
+    return
+    yield 2
+"""
+    )
+    check_unreachable(v, 4, 1, "return")
+
+
+def test_reachable_yield_in_nested_function_does_not_count(v):
+    v.scan(
+        """\
+def foo():
+    if False:
+        yield 1
+
+    def bar():
+        yield 2
+        return
+        yield 3
+
+    return bar
+"""
+    )
+    check_unreachable(v, 8, 1, "return")
+
+
 def test_return_pass(v):
     v.scan(
         """\

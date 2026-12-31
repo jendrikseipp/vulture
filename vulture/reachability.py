@@ -7,6 +7,7 @@ class Reachability:
     def __init__(self, report):
         self._report = report
         self._no_fall_through_nodes = set()
+        self._reports_with_yields = []
         self._handled_node_types = {
             ast.AsyncFor,
             ast.AsyncFunctionDef,
@@ -43,6 +44,8 @@ class Reachability:
             ),
         ):
             self._can_fall_through_statements_analysis(node.body)
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                self._handle_unreachable_yields(node)
         elif isinstance(node, ast.While):
             self._handle_reachability_while(node)
         elif isinstance(node, (ast.For, ast.AsyncFor)):
@@ -61,6 +64,7 @@ class Reachability:
 
     def reset(self):
         self._no_fall_through_nodes = set()
+        self._reports_with_yields = []
 
     def _can_fall_through(self, node):
         return node not in self._no_fall_through_nodes
@@ -68,19 +72,63 @@ class Reachability:
     def _mark_as_no_fall_through(self, node):
         self._no_fall_through_nodes.add(node)
 
+    def _report_unreachable(self, nodes, **report):
+        """Report unreachable nodes. Postpone the decision if they yield."""
+        yields = self._get_yields(nodes)
+        if yields:
+            self._reports_with_yields.append((yields, report))
+        else:
+            self._report(**report)
+
+    def _handle_unreachable_yields(self, function):
+        """Report unreachable yields only if the function has other yields.
+
+        A yield turns its function into a generator, even if it is never
+        executed. For example, removing "yield" after "return" from an empty
+        generator would turn it into a regular function.
+        """
+        if not self._reports_with_yields:
+            return
+        function_yields = self._get_yields(function.body)
+        # Skip reports for enclosing functions.
+        reports = [
+            (yields, report)
+            for yields, report in self._reports_with_yields
+            if yields <= function_yields
+        ]
+        unreachable_yields = set().union(*(yields for yields, _ in reports))
+        if unreachable_yields != function_yields:
+            for _, report in reports:
+                self._report(**report)
+
+    @staticmethod
+    def _get_yields(nodes):
+        """Return all yields in nodes, except those in nested functions."""
+        yields = set()
+        stack = list(nodes)
+        while stack:
+            node = stack.pop()
+            if isinstance(node, (ast.Yield, ast.YieldFrom)):
+                yields.add(node)
+            if not isinstance(
+                node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)
+            ):
+                stack.extend(ast.iter_child_nodes(node))
+        return yields
+
     def _can_fall_through_statements_analysis(self, statements):
         """Report unreachable statements.
         Return True if we can execute the full list of statements.
         """
         for idx, statement in enumerate(statements):
             if not self._can_fall_through(statement):
-                unreachable = statements[idx + 1 :]
-                if unreachable and not self._contains_yield(unreachable):
+                if idx + 1 < len(statements):
                     class_name = statement.__class__.__name__.lower()
-                    self._report(
+                    self._report_unreachable(
+                        statements[idx + 1 :],
                         name=class_name,
-                        first_node=unreachable[0],
-                        last_node=unreachable[-1],
+                        first_node=statements[idx + 1],
+                        last_node=statements[-1],
                         message=f"unreachable code after '{class_name}'",
                     )
                 return False
@@ -90,13 +138,13 @@ class Reachability:
         has_else = bool(node.orelse)
 
         if utils.condition_is_always_false(node.test):
-            if not self._contains_yield(node.body):
-                self._report(
-                    name="if",
-                    first_node=node,
-                    last_node=node.body[-1],
-                    message="unsatisfiable 'if' condition",
-                )
+            self._report_unreachable(
+                node.body,
+                name="if",
+                first_node=node,
+                last_node=node.body[-1],
+                message="unsatisfiable 'if' condition",
+            )
             if_can_fall_through = True
             else_can_fall_through = self._can_else_fall_through(
                 node.orelse, condition_always_true=False
@@ -111,13 +159,13 @@ class Reachability:
             )
 
             if has_else:
-                if not self._contains_yield(node.orelse):
-                    self._report(
-                        name="else",
-                        first_node=node.orelse[0],
-                        last_node=node.orelse[-1],
-                        message="unreachable 'else' block",
-                    )
+                self._report_unreachable(
+                    node.orelse,
+                    name="else",
+                    first_node=node.orelse[0],
+                    last_node=node.orelse[-1],
+                    message="unreachable 'else' block",
+                )
             else:
                 # Redundant if-condition without else block.
                 self._report(
@@ -147,7 +195,8 @@ class Reachability:
 
     def _handle_reachability_if_expr(self, node):
         if utils.condition_is_always_false(node.test):
-            self._report(
+            self._report_unreachable(
+                [node.body],
                 name="ternary",
                 first_node=node,
                 last_node=node.body,
@@ -155,7 +204,8 @@ class Reachability:
             )
         elif utils.condition_is_always_true(node.test):
             else_body = node.orelse
-            self._report(
+            self._report_unreachable(
+                [else_body],
                 name="ternary",
                 first_node=else_body,
                 message="unreachable 'else' expression",
@@ -163,18 +213,19 @@ class Reachability:
 
     def _handle_reachability_while(self, node):
         if utils.condition_is_always_false(node.test):
-            if not self._contains_yield(node.body):
-                self._report(
-                    name="while",
-                    first_node=node,
-                    last_node=node.body[-1],
-                    message="unsatisfiable 'while' condition",
-                )
+            self._report_unreachable(
+                node.body,
+                name="while",
+                first_node=node,
+                last_node=node.body[-1],
+                message="unsatisfiable 'while' condition",
+            )
 
         elif utils.condition_is_always_true(node.test):
             else_body = node.orelse
-            if else_body and not self._contains_yield(else_body):
-                self._report(
+            if else_body:
+                self._report_unreachable(
+                    else_body,
                     name="else",
                     first_node=else_body[0],
                     last_node=else_body[-1],
@@ -185,29 +236,6 @@ class Reachability:
                 self._mark_as_no_fall_through(node)
 
         self._can_fall_through_statements_analysis(node.body)
-
-    @staticmethod
-    def _contains_yield(stmts):
-        """Return True if stmts contain a yield outside a nested scope.
-
-        A ``yield``/``yield from`` anywhere in a function body makes it a
-        (async) generator, so such code changes the function's semantics and is
-        not safely removable even when it is unreachable. Nested function and
-        lambda scopes are skipped, since their yields belong to them.
-        """
-        if isinstance(stmts, ast.AST):
-            stmts = [stmts]
-        stack = list(stmts)
-        while stack:
-            node = stack.pop()
-            if isinstance(node, (ast.Yield, ast.YieldFrom)):
-                return True
-            if isinstance(
-                node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)
-            ):
-                continue
-            stack.extend(ast.iter_child_nodes(node))
-        return False
 
     @staticmethod
     def _body_has_break(stmts):
@@ -249,13 +277,13 @@ class Reachability:
 
         if not try_can_fall_through and has_else:
             else_body = node.orelse
-            if not self._contains_yield(else_body):
-                self._report(
-                    name="else",
-                    first_node=else_body[0],
-                    last_node=else_body[-1],
-                    message="unreachable 'else' block",
-                )
+            self._report_unreachable(
+                else_body,
+                name="else",
+                first_node=else_body[0],
+                last_node=else_body[-1],
+                message="unreachable 'else' block",
+            )
 
         any_except_can_fall_through = any(
             self._can_fall_through_statements_analysis(handler.body)
