@@ -110,6 +110,12 @@ def _ignore_method(filename, method_name):
 
 
 def _is_pytest_autouse_fixture(decorator):
+    """
+    Return True for decorators like "@pytest.fixture(autouse=True)".
+
+    Pytest runs these fixtures automatically, so tests don't need to mention
+    their names.
+    """
     name = utils.get_decorator_name(decorator)
     return (
         isinstance(decorator, ast.Call)
