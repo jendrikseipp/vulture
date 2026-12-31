@@ -363,7 +363,8 @@ class Vulture(ast.NodeVisitor):
             else:
                 self.scan(module_string, filename=module)
 
-        # Build a new set since scanning whitelists adds more imports.
+        # Also consider imported names since they may refer to modules, for
+        # example in "from compat import unittest".
         module_names = self.imported_modules | {
             item.name for item in self.defined_imports
         }

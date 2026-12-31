@@ -385,3 +385,10 @@ Foo
     )
     v.scavenge([module])
     check(v.unused_methods, unused_methods)
+
+
+def test_whitelist_for_from_import_does_not_hide_unused_import(v, tmp_path):
+    module = tmp_path / "module.py"
+    module.write_text("from unittest.mock import Mock\n")
+    v.scavenge([module])
+    check(v.unused_imports, ["Mock"])
