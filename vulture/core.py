@@ -700,6 +700,7 @@ class Vulture(ast.NodeVisitor):
         self._define_arguments(node)
 
     def visit_Import(self, node):
+        # "import unittest.mock as mock" adds "unittest".
         self.imported_modules.update(
             alias.name.partition(".")[0] for alias in node.names
         )
@@ -708,6 +709,7 @@ class Vulture(ast.NodeVisitor):
     def visit_ImportFrom(self, node):
         if node.module != "__future__":
             if node.level == 0:
+                # "from unittest.mock import Mock" adds "unittest".
                 self.imported_modules.add(node.module.partition(".")[0])
             self._add_aliases(node)
 
