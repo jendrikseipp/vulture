@@ -1,15 +1,15 @@
-# 2.17 (unreleased)
+# 2.17 (2026-12-31)
 
-* Add support for Python 3.15 and drop 3.9 (Hugo van Kemenade, #416).
-* Drop support for Python 3.10, which is end-of-life, and with it the `tomli` dependency.
-* Report an out-of-range `--min-confidence` as a usage error instead of a traceback.
-* Ignore empty `--exclude` patterns instead of excluding every file.
-* Skip directories ending in `.py` when collecting Python files.
-* Report a file that cannot be read as an error instead of a traceback.
-* Honor space-separated codes in `# noqa` comments (e.g., `# noqa: E402 F401`), like flake8 and Ruff.
-* Test the pint whitelist on Python 3.13 and newer again: pint 0.24.4 fixed the incompatibility (Pierre-Yves Le Borgne).
-* Declare the license as an SPDX expression (PEP 639) and require setuptools 77 or newer to build. setuptools deprecates the license table and the license classifier, and stops supporting them after 2027-02-18 (Pierre-Yves Le Borgne).
-* Walk the syntax tree faster, which makes Vulture 11% to 17% faster (Pierre-Yves Le Borgne).
+* Add support for Python 3.15 (Hugo van Kemenade, #416).
+* Drop support for Python 3.9 and 3.10, and with it the `tomli` dependency (Hugo van Kemenade and Pierre-Yves Le Borgne, #416, #454).
+* Make Vulture 11% to 17% faster by walking the syntax tree more efficiently (Pierre-Yves Le Borgne, #482).
+* Honor space-separated codes in `# noqa` comments (e.g., `# noqa: E402 F401`), like flake8 and Ruff (vinilpolepalli, #457).
+* Ignore empty `--exclude` patterns instead of excluding every file (Vincent, #429).
+* Skip directories ending in `.py` when collecting Python files (Don Yin, #442).
+* Report out-of-range `--min-confidence` values as a usage error instead of a traceback (Vincent, #428).
+* Report unreadable files as an error instead of a traceback (QianEric, #451).
+* Declare the license as an SPDX expression (PEP 639) and require setuptools 77 or newer for building (Pierre-Yves Le Borgne, #481).
+* Test the pint whitelist on Python 3.13 and newer again (Pierre-Yves Le Borgne, #459).
 
 # 2.16 (2026-03-25)
 
