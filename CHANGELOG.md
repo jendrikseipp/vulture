@@ -6,6 +6,7 @@
 * Keep the invalid input exit code when dead code is also found (zq9hlt0, #456).
 * Report unused imports of modules and names that occur in bundled whitelists, e.g., `import sys` (r00tkrnl, #477, #478).
 * Treat deprecation warnings as errors in the tests again: pytest ignored the setting in `tox.ini` because `pyproject.toml` also configures pytest (Pierre-Yves Le Borgne).
+* Ignore pytest fixtures with `autouse=True` (ychampion, #382, #446).
 
 # 2.17 (2026-12-31)
 
