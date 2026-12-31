@@ -43,6 +43,19 @@ def test_whitelists_with_python():
         )
 
 
+def test_bundled_whitelists_do_not_hide_unused_imports(v, tmp_path):
+    suffix = "_whitelist.py"
+    names = {
+        os.path.basename(path).removesuffix(suffix)
+        for path in WHITELISTS
+        if path.endswith(suffix)
+    }
+    module = tmp_path / "module.py"
+    module.write_text("".join(f"import {name}\n" for name in names))
+    v.scavenge([module])
+    assert {item.name for item in v.unused_imports} == names
+
+
 def test_pyc():
     assert call_vulture(["missing.pyc"]) == 1
 
