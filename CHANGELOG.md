@@ -1,5 +1,6 @@
 # 2.18 (unreleased)
 
+* Ignore arguments of functions whose body only contains a docstring, `...` or `raise NotImplementedError`, such as abstract methods, protocol methods and overloads. For abstract methods and overloads, also accept `pass` (Pierre-Yves Le Borgne, #309, #317, #435).
 * Don't report a syntax error for a `# type:` comment where Python doesn't allow type comments (mdemrc, #461).
 
 # 2.17 (2026-12-31)
