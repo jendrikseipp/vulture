@@ -7,9 +7,28 @@ class Reachability:
     def __init__(self, report):
         self._report = report
         self._no_fall_through_nodes = set()
+        self._handled_node_types = {
+            ast.AsyncFor,
+            ast.AsyncFunctionDef,
+            ast.AsyncWith,
+            ast.Break,
+            ast.Continue,
+            ast.For,
+            ast.FunctionDef,
+            ast.If,
+            ast.IfExp,
+            ast.Module,
+            ast.Raise,
+            ast.Return,
+            ast.Try,
+            ast.While,
+            ast.With,
+        }
 
     def visit(self, node):
         """When called, all children of this node have already been visited."""
+        if node.__class__ not in self._handled_node_types:
+            return
         if isinstance(node, (ast.Break, ast.Continue, ast.Return, ast.Raise)):
             self._mark_as_no_fall_through(node)
 
@@ -34,6 +53,11 @@ class Reachability:
             self._handle_reachability_if_expr(node)
         elif isinstance(node, ast.Try):
             self._handle_reachability_try(node)
+        else:
+            raise AssertionError(
+                f"no branch handles {node.__class__.__name__}, but it is in"
+                " _handled_node_types"
+            )
 
     def reset(self):
         self._no_fall_through_nodes = set()
@@ -189,22 +213,20 @@ class Reachability:
     def _body_has_break(stmts):
         """Return True if stmts contain a break that exits the current loop.
 
-        Does not recurse into nested loops or new function/class scopes, since
-        break statements inside those do not affect the enclosing loop.
+        Does not recurse into the bodies of nested loops or into new
+        function/class scopes, since break statements inside those do not
+        affect the enclosing loop. A break in the else block of a nested loop
+        exits the enclosing loop, though.
         """
         for stmt in stmts:
             if isinstance(stmt, ast.Break):
                 return True
+            if isinstance(stmt, (ast.While, ast.For, ast.AsyncFor)):
+                if Reachability._body_has_break(stmt.orelse):
+                    return True
+                continue
             if isinstance(
-                stmt,
-                (
-                    ast.While,
-                    ast.For,
-                    ast.AsyncFor,
-                    ast.FunctionDef,
-                    ast.AsyncFunctionDef,
-                    ast.ClassDef,
-                ),
+                stmt, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
             ):
                 continue
             child_stmts = [

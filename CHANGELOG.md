@@ -1,7 +1,27 @@
-# 2.17 (unreleased)
+# 2.18 (unreleased)
 
-* Don't report unreachable/dead code that contains a `yield` as removable, since the `yield` makes the enclosing function a generator (Apoorv Darshan, #422).
-* Add support for Python 3.15 and drop 3.9 (Hugo van Kemenade, #416).
+* Load the bundled whitelists for `from` imports, aliased imports and ignored imports (Mark Colley, #469, #473).
+* Ignore arguments of functions whose body only contains a docstring, `...` or `raise NotImplementedError`, such as abstract methods, protocol methods and overloads. For abstract methods and overloads, also accept `pass` (Pierre-Yves Le Borgne, #309, #317, #435).
+* Analyze deeply nested code instead of aborting with a `RecursionError`. If the code is too deeply nested for Python's parser, report it as invalid input (zq9hlt0, #358, #456).
+* Keep the invalid input exit code when dead code is also found (zq9hlt0, #456).
+* Report unused imports of modules and names that occur in bundled whitelists, e.g., `import sys` (r00tkrnl, #477, #478).
+* Treat deprecation warnings as errors in the tests again: pytest ignored the setting in `tox.ini` because `pyproject.toml` also configures pytest (Pierre-Yves Le Borgne).
+* Ignore pytest fixtures with `autouse=True` (ychampion, #382, #446).
+* Don't report code after a `while True` loop as unreachable when the `else` block of a nested loop breaks out of it (Pierre-Yves Le Borgne, #436).
+* Don't report unreachable code with a `yield` if removing it turns a generator into a regular function (Apoorv Darshan, #422, #423).
+
+# 2.17 (2026-12-31)
+
+* Add support for Python 3.15 (Hugo van Kemenade, #416).
+* Drop support for Python 3.9 and 3.10, and with it the `tomli` dependency (Hugo van Kemenade and Pierre-Yves Le Borgne, #416, #454).
+* Make Vulture 11% to 17% faster by walking the syntax tree more efficiently (Pierre-Yves Le Borgne, #482).
+* Honor space-separated codes in `# noqa` comments (e.g., `# noqa: E402 F401`), like flake8 and Ruff (vinilpolepalli, #457).
+* Ignore empty `--exclude` patterns instead of excluding every file (Vincent, #429).
+* Skip directories ending in `.py` when collecting Python files (Don Yin, #442).
+* Report out-of-range `--min-confidence` values as a usage error instead of a traceback (Vincent, #428).
+* Report unreadable files as an error instead of a traceback (QianEric, #451).
+* Declare the license as an SPDX expression (PEP 639) and require setuptools 77 or newer for building (Pierre-Yves Le Borgne, #481).
+* Test the pint whitelist on Python 3.13 and newer again (Pierre-Yves Le Borgne, #459).
 
 # 2.16 (2026-03-25)
 

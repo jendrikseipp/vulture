@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68", "wheel"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -8,8 +8,9 @@ dynamic = ["version"]
 description = "Find dead code"
 readme = { file = "README.md", content-type = "text/markdown" }
 keywords = ["dead code removal"]
-requires-python = ">=3.10"
-license = { file = "LICENSE.txt" }
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE.txt"]
 authors = [
   { name = "Jendrik Seipp", email = "jendrikseipp@gmail.com" },
 ]
@@ -17,10 +18,8 @@ classifiers = [
   "Development Status :: 5 - Production/Stable",
   "Environment :: Console",
   "Intended Audience :: Developers",
-  "License :: OSI Approved :: MIT License",
   "Programming Language :: Python",
   "Programming Language :: Python :: 3",
-  "Programming Language :: Python :: 3.10",
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
@@ -30,9 +29,7 @@ classifiers = [
   "Programming Language :: Python :: Implementation :: PyPy",
   "Topic :: Software Development :: Quality Assurance",
 ]
-dependencies = [
-  "tomli >= 1.1.0; python_version < '3.11'",
-]
+dependencies = []
 
 [project.urls]
 Homepage = "https://github.com/jendrikseipp/vulture"
@@ -75,7 +72,7 @@ exclude = [
 line-length = 79
 indent-width = 4
 
-target-version = "py310"
+target-version = "py311"
 
 [tool.ruff.lint]
 # ruff enables Pyflakes (`F`) and a subset of the pycodestyle (`E`) codes by default.
@@ -139,3 +136,7 @@ parallel = true
 
 [tool.pytest.ini_options]
 addopts = "--cov vulture --cov-report=html --cov-report=term --cov-report=xml --cov-append"
+filterwarnings = [
+  "error::DeprecationWarning",
+  "error::PendingDeprecationWarning",
+]
