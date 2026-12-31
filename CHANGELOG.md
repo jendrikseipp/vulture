@@ -3,6 +3,7 @@
 * Load the bundled whitelists for `from` imports, aliased imports and ignored imports (Mark Colley, #469, #473).
 * Ignore arguments of functions whose body only contains a docstring, `...` or `raise NotImplementedError`, such as abstract methods, protocol methods and overloads. For abstract methods and overloads, also accept `pass` (Pierre-Yves Le Borgne, #309, #317, #435).
 * Don't report a syntax error for a `# type:` comment where Python doesn't allow type comments (mdemrc, #461).
+* Ignore invalid type comments, e.g., `size = 10  # type: 1 byte`, instead of reporting a syntax error (Jendrik Seipp).
 * Analyze deeply nested code instead of aborting with a `RecursionError`. If the code is too deeply nested for Python's parser, report it as invalid input (zq9hlt0, #358, #456).
 * Keep the invalid input exit code when dead code is also found (zq9hlt0, #456).
 * Report unused imports of modules and names that occur in bundled whitelists, e.g., `import sys` (r00tkrnl, #477, #478).
