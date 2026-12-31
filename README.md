@@ -344,6 +344,9 @@ codes.
 | 2         | Invalid command line arguments                             |
 | 3         | Dead code found                                            |
 
+If Vulture finds dead code but can't analyze some of the input, the exit code
+is 1.
+
 ## Similar programs
 
   - [pyflakes](https://pypi.org/project/pyflakes/) finds unused imports
