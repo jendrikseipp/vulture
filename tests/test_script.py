@@ -144,3 +144,23 @@ def test_make_whitelist_replaced_stdout(tmp_path, monkeypatch):
     with pytest.raises(SystemExit):
         core.main()
     assert out.getvalue().startswith("unused  #")
+
+
+def test_make_whitelist_reconfigures_stdout(tmp_path, monkeypatch):
+    """A cp1252 stdout is switched to UTF-8 for the whitelist."""
+    import io
+
+    from vulture import core
+
+    module = tmp_path / "module.py"
+    module.write_text("def café():\n    pass\n", encoding="utf-8")
+    buffer = io.BytesIO()
+    out = io.TextIOWrapper(buffer, encoding="cp1252")
+    monkeypatch.setattr(sys, "stdout", out)
+    monkeypatch.setattr(
+        sys, "argv", ["vulture", str(module), "--make-whitelist"]
+    )
+    with pytest.raises(SystemExit):
+        core.main()
+    out.flush()
+    assert buffer.getvalue().decode("utf-8").startswith("café  #")
