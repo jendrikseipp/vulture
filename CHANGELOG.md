@@ -8,6 +8,7 @@
 * Treat deprecation warnings as errors in the tests again: pytest ignored the setting in `tox.ini` because `pyproject.toml` also configures pytest (Pierre-Yves Le Borgne).
 * Ignore pytest fixtures with `autouse=True` (ychampion, #382, #446).
 * Don't report code after a `while True` loop as unreachable when the `else` block of a nested loop breaks out of it (Pierre-Yves Le Borgne, #436).
+* Don't report unreachable code with a `yield` if removing it turns a generator into a regular function (Apoorv Darshan, #422, #423).
 
 # 2.17 (2026-12-31)
 

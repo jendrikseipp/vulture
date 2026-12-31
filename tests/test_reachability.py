@@ -48,6 +48,121 @@ def foo():
     check_unreachable(v, 3, 2, "return")
 
 
+def test_unreachable_yield_after_return_is_kept(v):
+    # A yield in unreachable code turns the function into a generator, so
+    # removing it would change the semantics; it must not be reported (#422).
+    v.scan(
+        """\
+async def foo():
+    return
+    yield
+"""
+    )
+    assert v.unreachable_code == []
+
+
+def test_unsatisfiable_if_with_yield_is_kept(v):
+    v.scan(
+        """\
+async def foo():
+    if False:
+        yield
+"""
+    )
+    assert v.unreachable_code == []
+
+
+def test_unreachable_yield_nested_in_loop_is_kept(v):
+    v.scan(
+        """\
+def foo():
+    return
+    for x in y:
+        yield x
+"""
+    )
+    assert v.unreachable_code == []
+
+
+def test_unreachable_without_yield_is_still_reported(v):
+    v.scan(
+        """\
+def foo():
+    return
+    print("dead")
+"""
+    )
+    check_unreachable(v, 3, 1, "return")
+
+
+def test_unreachable_yield_in_nested_function_is_reported(v):
+    # The yield belongs to the nested function, not the unreachable outer code.
+    v.scan(
+        """\
+def foo():
+    return
+
+    def bar():
+        yield
+"""
+    )
+    check_unreachable(v, 4, 2, "return")
+
+
+def test_unreachable_yield_in_ternary_is_kept(v):
+    v.scan(
+        """\
+def foo():
+    x = (yield) if False else 1
+    return x
+"""
+    )
+    assert v.unreachable_code == []
+
+
+def test_multiple_unreachable_yields_are_kept(v):
+    v.scan(
+        """\
+def foo():
+    if False:
+        yield 1
+    return
+    yield 2
+"""
+    )
+    assert v.unreachable_code == []
+
+
+def test_unreachable_yield_is_reported_if_function_stays_generator(v):
+    v.scan(
+        """\
+def foo():
+    yield 1
+    return
+    yield 2
+"""
+    )
+    check_unreachable(v, 4, 1, "return")
+
+
+def test_reachable_yield_in_nested_function_does_not_count(v):
+    v.scan(
+        """\
+def foo():
+    if False:
+        yield 1
+
+    def bar():
+        yield 2
+        return
+        yield 3
+
+    return bar
+"""
+    )
+    check_unreachable(v, 8, 1, "return")
+
+
 def test_return_pass(v):
     v.scan(
         """\
