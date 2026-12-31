@@ -72,8 +72,14 @@ class Reachability:
     def _mark_as_no_fall_through(self, node):
         self._no_fall_through_nodes.add(node)
 
-    def _report_unreachable(self, nodes, **report):
+    def _report_unreachable(self, name, nodes, message, first_node=None):
         """Report unreachable nodes. Postpone the decision if they yield."""
+        report = {
+            "name": name,
+            "first_node": first_node or nodes[0],
+            "last_node": nodes[-1],
+            "message": message,
+        }
         yields = self._get_yields(nodes)
         if yields:
             self._reports_with_yields.append((yields, report))
@@ -90,16 +96,13 @@ class Reachability:
         if not self._reports_with_yields:
             return
         function_yields = self._get_yields(function.body)
-        # Skip reports for enclosing functions.
-        reports = [
-            (yields, report)
-            for yields, report in self._reports_with_yields
-            if yields <= function_yields
-        ]
-        unreachable_yields = set().union(*(yields for yields, _ in reports))
-        if unreachable_yields != function_yields:
-            for _, report in reports:
-                self._report(**report)
+        unreachable_yields = set().union(
+            *(yields for yields, _ in self._reports_with_yields)
+        )
+        if function_yields - unreachable_yields:
+            for yields, report in self._reports_with_yields:
+                if yields <= function_yields:
+                    self._report(**report)
 
     @staticmethod
     def _get_yields(nodes):
@@ -125,11 +128,9 @@ class Reachability:
                 if idx + 1 < len(statements):
                     class_name = statement.__class__.__name__.lower()
                     self._report_unreachable(
+                        class_name,
                         statements[idx + 1 :],
-                        name=class_name,
-                        first_node=statements[idx + 1],
-                        last_node=statements[-1],
-                        message=f"unreachable code after '{class_name}'",
+                        f"unreachable code after '{class_name}'",
                     )
                 return False
         return True
@@ -139,11 +140,10 @@ class Reachability:
 
         if utils.condition_is_always_false(node.test):
             self._report_unreachable(
+                "if",
                 node.body,
-                name="if",
+                "unsatisfiable 'if' condition",
                 first_node=node,
-                last_node=node.body[-1],
-                message="unsatisfiable 'if' condition",
             )
             if_can_fall_through = True
             else_can_fall_through = self._can_else_fall_through(
@@ -160,11 +160,7 @@ class Reachability:
 
             if has_else:
                 self._report_unreachable(
-                    node.orelse,
-                    name="else",
-                    first_node=node.orelse[0],
-                    last_node=node.orelse[-1],
-                    message="unreachable 'else' block",
+                    "else", node.orelse, "unreachable 'else' block"
                 )
             else:
                 # Redundant if-condition without else block.
@@ -196,40 +192,29 @@ class Reachability:
     def _handle_reachability_if_expr(self, node):
         if utils.condition_is_always_false(node.test):
             self._report_unreachable(
+                "ternary",
                 [node.body],
-                name="ternary",
+                "unsatisfiable 'ternary' condition",
                 first_node=node,
-                last_node=node.body,
-                message="unsatisfiable 'ternary' condition",
             )
         elif utils.condition_is_always_true(node.test):
-            else_body = node.orelse
             self._report_unreachable(
-                [else_body],
-                name="ternary",
-                first_node=else_body,
-                message="unreachable 'else' expression",
+                "ternary", [node.orelse], "unreachable 'else' expression"
             )
 
     def _handle_reachability_while(self, node):
         if utils.condition_is_always_false(node.test):
             self._report_unreachable(
+                "while",
                 node.body,
-                name="while",
+                "unsatisfiable 'while' condition",
                 first_node=node,
-                last_node=node.body[-1],
-                message="unsatisfiable 'while' condition",
             )
 
         elif utils.condition_is_always_true(node.test):
-            else_body = node.orelse
-            if else_body:
+            if node.orelse:
                 self._report_unreachable(
-                    else_body,
-                    name="else",
-                    first_node=else_body[0],
-                    last_node=else_body[-1],
-                    message="unreachable 'else' block",
+                    "else", node.orelse, "unreachable 'else' block"
                 )
 
             if not self._body_has_break(node.body):
@@ -276,13 +261,8 @@ class Reachability:
         has_else = bool(node.orelse)
 
         if not try_can_fall_through and has_else:
-            else_body = node.orelse
             self._report_unreachable(
-                else_body,
-                name="else",
-                first_node=else_body[0],
-                last_node=else_body[-1],
-                message="unreachable 'else' block",
+                "else", node.orelse, "unreachable 'else' block"
             )
 
         any_except_can_fall_through = any(
