@@ -119,6 +119,24 @@ def _ignore_method(filename, method_name):
     )
 
 
+def _is_pytest_autouse_fixture(decorator):
+    """
+    Return True for decorators like "@pytest.fixture(autouse=True)".
+
+    Pytest runs these fixtures automatically, so tests don't need to mention
+    their names.
+    """
+    name = utils.get_decorator_name(decorator)
+    return (
+        isinstance(decorator, ast.Call)
+        and (name == "@fixture" or name.endswith(".fixture"))
+        and any(
+            kw.arg == "autouse" and utils.condition_is_always_true(kw.value)
+            for kw in decorator.keywords
+        )
+    )
+
+
 def _ignore_variable(filename, varname):
     """
     Ignore _ (Python idiom), _x (pylint convention) and
@@ -254,6 +272,7 @@ class Vulture(ast.NodeVisitor):
         self.unreachable_code = get_list("unreachable_code")
 
         self.used_names = utils.LoggingSet("name", self.verbose)
+        self.imported_modules = set()
 
         self.ignore_names = ignore_names or []
         self.ignore_decorators = ignore_decorators or []
@@ -370,8 +389,12 @@ class Vulture(ast.NodeVisitor):
             else:
                 self.scan(module_string, filename=module)
 
-        unique_imports = {item.name for item in self.defined_imports}
-        for import_name in unique_imports:
+        # Also consider imported names since they may refer to modules, for
+        # example in "from compat import unittest".
+        module_names = self.imported_modules | {
+            item.name for item in self.defined_imports
+        }
+        for import_name in module_names:
             path = Path("whitelists") / (import_name + "_whitelist.py")
             if exclude_path(path):
                 self._log("Excluded whitelist:", path)
@@ -383,8 +406,20 @@ class Vulture(ast.NodeVisitor):
                     # Most imported modules don't have a whitelist.
                     continue
                 assert module_data is not None
-                module_string = module_data.decode("utf-8")
-                self.scan(module_string, filename=path)
+                self._apply_bundled_whitelist(module_data.decode("utf-8"))
+
+    def _apply_bundled_whitelist(self, code):
+        """
+        Mark the last name of each whitelist entry as used.
+
+        For example, "threading.Thread.daemon" only whitelists "daemon".
+        Also marking "threading" and "Thread" as used would hide unused
+        imports of these names.
+        """
+        for statement in ast.parse(code).body:
+            if isinstance(statement, ast.Expr):
+                assert isinstance(statement.value, ast.Attribute)
+                self.used_names.add(statement.value.attr)
 
     def get_unused_code(
         self, min_confidence=0, sort_by_size=False
@@ -667,6 +702,9 @@ class Vulture(ast.NodeVisitor):
 
         if any(
             _match(name, self.ignore_decorators) for name in decorator_names
+        ) or any(
+            _is_pytest_autouse_fixture(decorator)
+            for decorator in node.decorator_list
         ):
             self._log(f'Ignoring {typ} "{node.name}" (decorator whitelisted)')
         elif typ == "property":
@@ -691,10 +729,17 @@ class Vulture(ast.NodeVisitor):
         self._define_arguments(node)
 
     def visit_Import(self, node):
+        # "import unittest.mock as mock" adds "unittest".
+        self.imported_modules.update(
+            alias.name.partition(".")[0] for alias in node.names
+        )
         self._add_aliases(node)
 
     def visit_ImportFrom(self, node):
         if node.module != "__future__":
+            if node.level == 0:
+                # "from unittest.mock import Mock" adds "unittest".
+                self.imported_modules.add(node.module.partition(".")[0])
             self._add_aliases(node)
 
     def visit_Name(self, node):

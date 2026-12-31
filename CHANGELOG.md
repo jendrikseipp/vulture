@@ -1,9 +1,15 @@
 # 2.18 (unreleased)
 
+* Load the bundled whitelists for `from` imports, aliased imports and ignored imports (Mark Colley, #469, #473).
 * Ignore arguments of functions whose body only contains a docstring, `...` or `raise NotImplementedError`, such as abstract methods, protocol methods and overloads. For abstract methods and overloads, also accept `pass` (Pierre-Yves Le Borgne, #309, #317, #435).
 * Don't report a syntax error for a `# type:` comment where Python doesn't allow type comments (mdemrc, #461).
 * Analyze deeply nested code instead of aborting with a `RecursionError`. If the code is too deeply nested for Python's parser, report it as invalid input (zq9hlt0, #358, #456).
 * Keep the invalid input exit code when dead code is also found (zq9hlt0, #456).
+* Report unused imports of modules and names that occur in bundled whitelists, e.g., `import sys` (r00tkrnl, #477, #478).
+* Treat deprecation warnings as errors in the tests again: pytest ignored the setting in `tox.ini` because `pyproject.toml` also configures pytest (Pierre-Yves Le Borgne).
+* Ignore pytest fixtures with `autouse=True` (ychampion, #382, #446).
+* Don't report code after a `while True` loop as unreachable when the `else` block of a nested loop breaks out of it (Pierre-Yves Le Borgne, #436).
+* Don't report unreachable code with a `yield` if removing it turns a generator into a regular function (Apoorv Darshan, #422, #423).
 
 # 2.17 (2026-12-31)
 
