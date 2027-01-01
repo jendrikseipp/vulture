@@ -124,3 +124,11 @@ repo = "jendrikseipp/vulture"
 commit = "b3ab97f66f042577b96abe0d435389f40f1cc116"
 # .github/workflows/main.yml
 command = "vulture vulture/ tests/"
+
+[[projects]]
+repo = "python/cpython"
+# Version 3.15.3
+commit = "3c3c05ec04b647b404a16fc93ec6ab8bd2e1e2d3"
+# CPython doesn't use Vulture, but its standard library covers many language
+# features.
+command = "vulture Lib --exclude Lib/test/,Lib/idlelib/idle_test/"
