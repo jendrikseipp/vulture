@@ -14,6 +14,7 @@
 * Consider names in augmented (`__all__ += [...]`) and annotated (`__all__: list = [...]`) assignments to `__all__` as used (Vincent Gao, #421).
 * Honor `# noqa: F401` on individual lines of multi-line imports (Boulea7, #465).
 * Don't crash on conditions with unhashable set items or dictionary keys, e.g., `if {[]}:` (QianEric, #452).
+* Consider names added to `__all__` with `+`, `extend()` and `append()` as used (shubhonism, #492).
 
 # 2.17 (2026-12-31)
 
