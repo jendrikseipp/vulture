@@ -23,9 +23,8 @@ NOQA_CODE_MAP = {
 
 def _parse_error_codes(match):
     # If no error code is specified, add the line to the "all" category.
-    return [
-        c.strip() for c in (match.groupdict()["codes"] or "all").split(",")
-    ]
+    codes = match.groupdict()["codes"] or "all"
+    return [c for c in re.split(r"[,\s]+", codes) if c]
 
 
 def parse_noqa(code):

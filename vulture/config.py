@@ -5,11 +5,7 @@ command-line arguments or the pyproject.toml file.
 
 import argparse
 import pathlib
-
-try:
-    import tomllib
-except ModuleNotFoundError:
-    import tomli as tomllib
+import tomllib
 
 from .version import __version__
 
