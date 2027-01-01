@@ -145,9 +145,13 @@ Vulture doesn't report the arguments of functions whose body only
 contains a docstring, `...` or `raise NotImplementedError`, such as
 abstract methods, protocol methods and overloads, since their signatures
 define an interface. For functions decorated with `@abstractmethod` or
-`@overload`, the body may also be `pass`. Vulture also doesn't report the
-arguments of methods decorated with `@override`, since the base class
-requires them.
+`@overload`, the body may also be `pass`.
+
+Vulture also doesn't report arguments that a function needs even if they
+are unused: `self` and `cls`, the arguments of methods decorated with
+`@override`, and the arguments of special methods such as `__exit__`.
+Methods like `__init__` and `__call__` are still checked, since you can
+choose their arguments freely.
 
 #### Minimum confidence
 
