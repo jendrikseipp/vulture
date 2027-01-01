@@ -880,6 +880,51 @@ def stub(arg: Bar = default) -> Baz: ...
     check(v.unused_vars, [])
 
 
+def test_override_args(v):
+    v.scan(
+        """\
+import typing
+import typing_extensions as te
+from typing import override
+
+class Foo(Base):
+    @override
+    def method(self, arg1, /, arg2, *args, arg3=None, **kwargs):
+        pass
+
+    @typing.override
+    async def async_method(self, arg4):
+        return 42
+
+    @classmethod
+    @te.override
+    def class_method(cls, arg5):
+        return cls
+"""
+    )
+    check(v.unused_vars, [])
+
+
+def test_override_does_not_hide_other_unused_variables(v):
+    v.scan(
+        """\
+from typing import override
+
+class Foo(Base):
+    @override
+    def method(self, arg):
+        local = 1
+
+        def nested(nested_arg):
+            pass
+
+    def other_method(self, arg):
+        pass
+"""
+    )
+    check(v.unused_vars, ["arg", "local", "nested_arg"])
+
+
 def test_non_stub_function_args(v):
     v.scan(
         """\

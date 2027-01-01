@@ -36,6 +36,9 @@ STUB_DECORATORS = [
     "@*.overload",
 ]
 
+# For example, "@override" and "@typing.override".
+OVERRIDE_DECORATORS = ["@override", "@*.override"]
+
 ERROR_CODES = {
     "attribute": "V101",
     "class": "V102",
@@ -728,10 +731,13 @@ class Vulture(ast.NodeVisitor):
                 self.defined_funcs, node.name, node, ignore=_ignore_function
             )
 
-        # Stub functions (e.g., abstract methods, protocol methods and
-        # overloads) can't use their arguments, so ignore them.
-        if _is_stub_function(node, decorator_names):
-            self._log(f'Ignoring arguments of stub {typ} "{node.name}"')
+        # Ignore arguments of stub functions (e.g., abstract methods, protocol
+        # methods and overloads), since they can't be used, and arguments of
+        # overriding methods, since the base class requires them.
+        if _is_stub_function(node, decorator_names) or any(
+            _match(name, OVERRIDE_DECORATORS) for name in decorator_names
+        ):
+            self._log(f'Ignoring arguments of {typ} "{node.name}"')
         else:
             self._define_arguments(node)
 
