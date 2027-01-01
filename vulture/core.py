@@ -658,6 +658,30 @@ class Vulture(ast.NodeVisitor):
             if utils.is_ast_string(attr_name_arg):
                 self.used_names.add(attr_name_arg.value)
 
+        # Count operator.attrgetter("some_attr", ...) and
+        # operator.methodcaller("some_method", ...) as usages of the named
+        # attributes/methods, like getattr/hasattr above. attrgetter also
+        # accepts dotted names ("a.b"), which use both attributes.
+        func_name = None
+        if isinstance(node.func, ast.Name):
+            func_name = node.func.id
+        elif (
+            isinstance(node.func, ast.Attribute)
+            and isinstance(node.func.value, ast.Name)
+            and node.func.value.id == "operator"
+        ):
+            func_name = node.func.attr
+        if func_name == "attrgetter":
+            for arg in node.args:
+                if utils.is_ast_string(arg):
+                    self.used_names.update(arg.value.split("."))
+        elif (
+            func_name == "methodcaller"
+            and node.args
+            and utils.is_ast_string(node.args[0])
+        ):
+            self.used_names.add(node.args[0].value)
+
         # Parse variable names in new format strings:
         # "{my_var}".format(**locals())
         if (
