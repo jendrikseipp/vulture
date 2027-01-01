@@ -1,9 +1,20 @@
 # 2.18 (unreleased)
 
+* Load the bundled whitelists for `from` imports, aliased imports and ignored imports (Mark Colley, #469, #473).
 * Ignore arguments of functions whose body only contains a docstring, `...` or `raise NotImplementedError`, such as abstract methods, protocol methods and overloads. For abstract methods and overloads, also accept `pass` (Pierre-Yves Le Borgne, #309, #317, #435).
+* Don't report a syntax error for a `# type:` comment where Python doesn't allow type comments (mdemrc, #461).
+* Ignore invalid type comments, e.g., `size = 10  # type: 1 byte`, instead of reporting a syntax error (Jendrik Seipp).
 * Analyze deeply nested code instead of aborting with a `RecursionError`. If the code is too deeply nested for Python's parser, report it as invalid input (zq9hlt0, #358, #456).
 * Keep the invalid input exit code when dead code is also found (zq9hlt0, #456).
 * Count augmented assignments (e.g., `self.count += 1`) as uses of their target instead of reporting the target as unused.
+* Report unused imports of modules and names that occur in bundled whitelists, e.g., `import sys` (r00tkrnl, #477, #478).
+* Treat deprecation warnings as errors in the tests again: pytest ignored the setting in `tox.ini` because `pyproject.toml` also configures pytest (Pierre-Yves Le Borgne).
+* Ignore pytest fixtures with `autouse=True` (ychampion, #382, #446).
+* Don't report code after a `while True` loop as unreachable when the `else` block of a nested loop breaks out of it (Pierre-Yves Le Borgne, #436).
+* Don't report unreachable code with a `yield` if removing it turns a generator into a regular function (Apoorv Darshan, #422, #423).
+* Consider names in augmented (`__all__ += [...]`) and annotated (`__all__: list = [...]`) assignments to `__all__` as used (Vincent Gao, #421).
+* Honor `# noqa: F401` on individual lines of multi-line imports (Boulea7, #465).
+* Don't crash on conditions with unhashable set items or dictionary keys, e.g., `if {[]}:` (QianEric, #452).
 
 # 2.17 (2026-12-31)
 
