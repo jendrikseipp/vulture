@@ -582,6 +582,62 @@ def test_foo(db, arg):
     check(v.unused_vars, ["arg", "db"])
 
 
+def test_pytest_fixtures_requested_by_name(v):
+    v.scan(
+        """\
+import pytest
+
+pytestmark = [pytest.mark.usefixtures("module_fixture")]
+
+@pytest.fixture
+def module_fixture():
+    pass
+
+@pytest.fixture
+def class_fixture():
+    pass
+
+@pytest.fixture
+def first_fixture():
+    pass
+
+@pytest.fixture
+def second_fixture():
+    pass
+
+@pytest.fixture
+def param_fixture():
+    pass
+
+@pytest.fixture
+def dynamic_fixture():
+    pass
+
+@pytest.fixture
+def unused_fixture():
+    pass
+
+@pytest.mark.usefixtures("class_fixture")
+class TestFoo:
+    @pytest.mark.usefixtures("first_fixture", "second_fixture")
+    def test_foo(self):
+        pass
+
+@pytest.mark.parametrize(
+    "x", [pytest.param(1, marks=pytest.mark.usefixtures("param_fixture"))]
+)
+def test_bar(x, request):
+    request.getfixturevalue("dynamic_fixture")
+
+@pytest.mark.usefixtures(*NAMES)
+def test_baz(request):
+    request.getfixturevalue(NAMES[0])
+""",
+        filename="tests/test_foo.py",
+    )
+    check(v.unused_funcs, ["unused_fixture"])
+
+
 def test_async_function_name_in_test_file(v):
     v.scan(
         """\

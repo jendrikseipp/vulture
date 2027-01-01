@@ -18,6 +18,7 @@
 * Ignore arguments of methods decorated with `@override` (C1-BA-B1-F3, #410, #420).
 * Ignore arguments of special methods such as `__exit__`, and `cls` as the first argument (Jendrik Seipp).
 * Count arguments of pytest tests and fixtures as uses of the fixtures with these names (Jendrik Seipp).
+* Count names passed to `@pytest.mark.usefixtures()` and `request.getfixturevalue()` as uses of these pytest fixtures (lagom777).
 
 # 2.17 (2026-12-31)
 
