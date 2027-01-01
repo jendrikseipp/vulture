@@ -299,6 +299,10 @@ class Vulture(ast.NodeVisitor):
         self.unreachable_code = get_list("unreachable_code")
 
         self.used_names = utils.LoggingSet("name", self.verbose)
+        # Fields are variables that are defined directly in a class body. They
+        # may only be used by keyword or as a string: Point(x=1), point["x"].
+        self.class_fields = set()
+        self.used_field_names = utils.LoggingSet("field", self.verbose)
         self.imported_modules = set()
 
         self.ignore_names = ignore_names or []
@@ -521,7 +525,13 @@ class Vulture(ast.NodeVisitor):
 
     @property
     def unused_vars(self):
-        return _get_unused_items(self.defined_vars, self.used_names)
+        return [
+            item
+            for item in _get_unused_items(self.defined_vars, self.used_names)
+            if item.name not in self.used_field_names
+            or (item.filename, item.first_lineno, item.name)
+            not in self.class_fields
+        ]
 
     @property
     def unused_attrs(self):
@@ -713,7 +723,23 @@ class Vulture(ast.NodeVisitor):
             and not node.keywords
         )
 
+    def visit_keyword(self, node):
+        # node.arg is None for **kwargs.
+        if node.arg is not None:
+            self.used_field_names.add(node.arg)
+
+    def visit_Constant(self, node):
+        if isinstance(node.value, str) and node.value.isidentifier():
+            self.used_field_names.add(node.value)
+
     def visit_ClassDef(self, node):
+        self.class_fields.update(
+            (self.filename, name.lineno, name.id)
+            for statement in node.body
+            if isinstance(statement, (ast.Assign, ast.AnnAssign))
+            for name in ast.walk(statement)
+            if isinstance(name, ast.Name) and isinstance(name.ctx, ast.Store)
+        )
         for decorator in node.decorator_list:
             if _match(
                 utils.get_decorator_name(decorator), self.ignore_decorators
