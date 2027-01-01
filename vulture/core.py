@@ -126,6 +126,14 @@ def _ignore_method(filename, method_name):
     )
 
 
+def _is_pytest_fixture(decorator):
+    """
+    Return True for "@pytest.fixture", "@fixture" and "@pytest.fixture(...)".
+    """
+    name = utils.get_decorator_name(decorator)
+    return name == "@fixture" or name.endswith(".fixture")
+
+
 def _is_pytest_autouse_fixture(decorator):
     """
     Return True for decorators like "@pytest.fixture(autouse=True)".
@@ -133,10 +141,9 @@ def _is_pytest_autouse_fixture(decorator):
     Pytest runs these fixtures automatically, so tests don't need to mention
     their names.
     """
-    name = utils.get_decorator_name(decorator)
     return (
         isinstance(decorator, ast.Call)
-        and (name == "@fixture" or name.endswith(".fixture"))
+        and _is_pytest_fixture(decorator)
         and any(
             kw.arg == "autouse" and utils.condition_is_always_true(kw.value)
             for kw in decorator.keywords
@@ -755,6 +762,16 @@ class Vulture(ast.NodeVisitor):
         else:
             self._define(
                 self.defined_funcs, node.name, node, ignore=_ignore_function
+            )
+
+        # Pytest calls tests and fixtures and passes fixtures by argument name.
+        # So "def test_foo(db)" uses the fixture "db", even if its body doesn't
+        # mention it.
+        if any(map(_is_pytest_fixture, node.decorator_list)) or (
+            node.name.startswith("test_") and _is_test_file(self.filename)
+        ):
+            self.used_names.update(
+                arg.arg for arg in node.args.args + node.args.kwonlyargs
             )
 
         # Stub functions (e.g., abstract methods, protocol methods and

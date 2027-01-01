@@ -531,6 +531,57 @@ class OtherClass:
     check(v.unused_vars, [])
 
 
+def test_pytest_fixture_args(v):
+    code = """\
+import pytest
+from pytest import fixture
+
+@pytest.fixture
+def db():
+    pass
+
+@fixture(scope="session")
+async def user(db):
+    pass
+
+@pytest.fixture
+def unused_fixture():
+    pass
+
+def test_foo(user, *, tmp_path):
+    pass
+
+class TestFoo:
+    async def test_bar(self, monkeypatch):
+        local = 1
+
+def helper(arg):
+    pass
+"""
+    v.scan(code, filename="tests/test_foo.py")
+    check(v.unused_funcs, ["helper", "unused_fixture"])
+    check(v.unused_vars, ["arg", "local"])
+
+
+def test_pytest_fixture_args_in_normal_file(v):
+    v.scan(
+        """\
+import pytest
+
+@pytest.fixture
+def db(tmp_path):
+    pass
+
+def test_foo(db, arg):
+    pass
+""",
+        filename="plugin.py",
+    )
+    # Plugins can define fixtures, but only test files contain tests.
+    check(v.unused_funcs, ["db", "test_foo"])
+    check(v.unused_vars, ["arg", "db"])
+
+
 def test_async_function_name_in_test_file(v):
     v.scan(
         """\
