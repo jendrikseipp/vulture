@@ -606,7 +606,8 @@ class Vulture(ast.NodeVisitor):
         """Define the arguments of a function or lambda."""
         args = node.args
         positional_args = args.posonlyargs + args.args
-        # Like "self", "cls" is required even if it's unused.
+        # Ignore "cls" only as the first argument. It's not part of
+        # IGNORED_VARIABLE_NAMES, since that would also ignore its uses.
         if positional_args and positional_args[0].arg == "cls":
             del positional_args[0]
         for arg in [
