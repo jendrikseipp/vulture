@@ -880,6 +880,51 @@ def stub(arg: Bar = default) -> Baz: ...
     check(v.unused_vars, [])
 
 
+def test_override_args(v):
+    v.scan(
+        """\
+import typing
+import typing_extensions as te
+from typing import override
+
+class Foo(Base):
+    @override
+    def method(self, arg1, /, arg2, *args, arg3=None, **kwargs):
+        pass
+
+    @typing.override
+    async def async_method(self, arg4):
+        return 42
+
+    @classmethod
+    @te.override
+    def class_method(cls, arg5):
+        return cls
+"""
+    )
+    check(v.unused_vars, [])
+
+
+def test_override_does_not_hide_other_unused_variables(v):
+    v.scan(
+        """\
+from typing import override
+
+class Foo(Base):
+    @override
+    def method(self, arg):
+        local = 1
+
+        def nested(nested_arg):
+            pass
+
+    def other_method(self, arg):
+        pass
+"""
+    )
+    check(v.unused_vars, ["arg", "local", "nested_arg"])
+
+
 def test_non_stub_function_args(v):
     v.scan(
         """\
@@ -1113,110 +1158,3 @@ match color:
 
     check(v.unused_classes, [])
     check(v.unused_vars, ["BLUE"])
-
-
-def test_override_parameters_not_flagged(v):
-    """Parameters of an @override method mirror the base signature (#410)."""
-    v.scan(
-        """\
-from typing import override
-
-class A():
-    def my_func(self, a: int, b: int, c: int):
-        return a + b + c
-
-class B(A):
-    @override
-    def my_func(self, a, b, c):
-        return a - b
-"""
-    )
-    check(v.unused_vars, [])
-
-
-def test_override_parameters_not_flagged_typing_extensions(v):
-    v.scan(
-        """\
-from typing_extensions import override
-
-class A():
-    def my_func(self, a: int, b: int, c: int):
-        return a + b + c
-
-class B(A):
-    @override
-    def my_func(self, a, b, c):
-        return a - b
-"""
-    )
-    check(v.unused_vars, [])
-
-
-def test_override_parameters_not_flagged_async(v):
-    v.scan(
-        """\
-from typing import override
-
-class A():
-    async def my_func(self, a: int, b: int, c: int):
-        return a + b + c
-
-class B(A):
-    @override
-    async def my_func(self, a, b, c):
-        return a - b
-"""
-    )
-    check(v.unused_vars, [])
-
-
-def test_override_does_not_mask_nested_function_params(v):
-    """Only the override's own parameters are exempt, not nested functions."""
-    v.scan(
-        """\
-from typing import override
-
-class A():
-    def my_func(self, a: int, b: int, c: int):
-        return a + b + c
-
-class B(A):
-    @override
-    def my_func(self, a, b, c):
-        def inner(x, y):
-            return x
-        return a - b
-"""
-    )
-    check(v.unused_vars, ["y"])
-
-
-def test_override_does_not_exempt_kwargs(v):
-    """*args/**kwargs are not part of the mirrored signature."""
-    v.scan(
-        """\
-from typing import override
-
-class A():
-    def my_func(self, *args, **kwargs):
-        return args
-
-class B(A):
-    @override
-    def my_func(self, *args, **kwargs):
-        return None
-"""
-    )
-    check({item.name for item in v.unused_vars}, ["kwargs"])
-
-
-def test_non_override_parameters_still_flagged(v):
-    """The exemption must not leak to functions without @override."""
-    v.scan(
-        """\
-class A():
-    def my_func(self, a, b, c):
-        return a - b
-"""
-    )
-    check(v.unused_vars, ["c"])

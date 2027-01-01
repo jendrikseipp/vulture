@@ -145,7 +145,9 @@ Vulture doesn't report the arguments of functions whose body only
 contains a docstring, `...` or `raise NotImplementedError`, such as
 abstract methods, protocol methods and overloads, since their signatures
 define an interface. For functions decorated with `@abstractmethod` or
-`@overload`, the body may also be `pass`.
+`@overload`, the body may also be `pass`. Vulture also doesn't report the
+arguments of methods decorated with `@override`, since the base class
+requires them.
 
 #### Minimum confidence
 

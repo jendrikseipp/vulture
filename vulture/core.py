@@ -36,6 +36,9 @@ STUB_DECORATORS = [
     "@*.overload",
 ]
 
+# For example, "@override" and "@typing.override".
+OVERRIDE_DECORATORS = ["@override", "@*.override"]
+
 ERROR_CODES = {
     "attribute": "V101",
     "class": "V102",
@@ -697,16 +700,6 @@ class Vulture(ast.NodeVisitor):
             for decorator in node.decorator_list
         ]
 
-        if "@override" in decorator_names:
-            # An overriding method mirrors the base signature, so its
-            # parameters are part of the interface even when the body does
-            # not use them. Report them as used (#410). *args/**kwargs are
-            # left alone: they are not part of the mirrored signature.
-            for arg in (
-                node.args.posonlyargs + node.args.args + node.args.kwonlyargs
-            ):
-                self.used_names.add(arg.arg)
-
         first_arg = node.args.args[0].arg if node.args.args else None
 
         if "@property" in decorator_names:
@@ -738,10 +731,13 @@ class Vulture(ast.NodeVisitor):
                 self.defined_funcs, node.name, node, ignore=_ignore_function
             )
 
-        # Stub functions (e.g., abstract methods, protocol methods and
-        # overloads) can't use their arguments, so ignore them.
-        if _is_stub_function(node, decorator_names):
-            self._log(f'Ignoring arguments of stub {typ} "{node.name}"')
+        # Ignore arguments of stub functions (e.g., abstract methods, protocol
+        # methods and overloads), since they can't be used, and arguments of
+        # overriding methods, since the base class requires them.
+        if _is_stub_function(node, decorator_names) or any(
+            _match(name, OVERRIDE_DECORATORS) for name in decorator_names
+        ):
+            self._log(f'Ignoring arguments of {typ} "{node.name}"')
         else:
             self._define_arguments(node)
 
