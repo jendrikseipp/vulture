@@ -764,8 +764,8 @@ class Vulture(ast.NodeVisitor):
                 self.defined_funcs, node.name, node, ignore=_ignore_function
             )
 
-        # Pytest finds fixtures by argument name, so "def test_foo(db)" uses
-        # the fixture "db", even if the function body doesn't mention it.
+        # Pytest calls tests and fixtures and passes fixtures by argument name,
+        # so "def test_foo(db)" uses the fixture "db", even if its body doesn't.
         if any(map(_is_pytest_fixture, node.decorator_list)) or (
             node.name.startswith("test_") and _is_test_file(self.filename)
         ):
