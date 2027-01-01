@@ -3,6 +3,8 @@ import os.path
 import subprocess
 import sys
 
+import pytest
+
 from vulture.utils import ExitCode
 
 from . import REPO, WHITELISTS, call_vulture, v
@@ -119,3 +121,59 @@ def test_exclude_empty_pattern(v, tmp_path):
     module.write_text("import os\n")
     v.scavenge([module], exclude=["", "no_match"])
     assert [item.name for item in v.get_unused_code()] == ["os"]
+
+
+@pytest.mark.parametrize("name", ["café", "łódź"])
+def test_make_whitelist_non_utf8_stdout(tmp_path, name):
+    """The whitelist is a Python file, so it must be written as UTF-8."""
+    module = tmp_path / "module.py"
+    module.write_text(f"def {name}():\n    pass\n", encoding="utf-8")
+    whitelist = tmp_path / "whitelist.py"
+    env = {**os.environ, "PYTHONIOENCODING": "cp1252"}
+
+    with whitelist.open("wb") as f:
+        call_vulture([str(module), "--make-whitelist"], stdout=f, env=env)
+
+    assert whitelist.read_text(encoding="utf-8").startswith(f"{name}  #")
+    assert (
+        call_vulture([str(module), str(whitelist)], env=env)
+        == ExitCode.NoDeadCode
+    )
+
+
+def test_make_whitelist_replaced_stdout(tmp_path, monkeypatch):
+    """A stdout without reconfigure(), e.g. io.StringIO, must still work."""
+    import io
+
+    from vulture import core
+
+    module = tmp_path / "module.py"
+    module.write_text("def unused():\n    pass\n", encoding="utf-8")
+    out = io.StringIO()
+    monkeypatch.setattr(sys, "stdout", out)
+    monkeypatch.setattr(
+        sys, "argv", ["vulture", str(module), "--make-whitelist"]
+    )
+    with pytest.raises(SystemExit):
+        core.main()
+    assert out.getvalue().startswith("unused  #")
+
+
+def test_make_whitelist_reconfigures_stdout(tmp_path, monkeypatch):
+    """A cp1252 stdout is switched to UTF-8 for the whitelist."""
+    import io
+
+    from vulture import core
+
+    module = tmp_path / "module.py"
+    module.write_text("def café():\n    pass\n", encoding="utf-8")
+    buffer = io.BytesIO()
+    out = io.TextIOWrapper(buffer, encoding="cp1252")
+    monkeypatch.setattr(sys, "stdout", out)
+    monkeypatch.setattr(
+        sys, "argv", ["vulture", str(module), "--make-whitelist"]
+    )
+    with pytest.raises(SystemExit):
+        core.main()
+    out.flush()
+    assert buffer.getvalue().decode("utf-8").startswith("café  #")
