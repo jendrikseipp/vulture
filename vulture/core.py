@@ -39,6 +39,15 @@ STUB_DECORATORS = [
 # For example, "@override" and "@typing.override".
 OVERRIDE_DECORATORS = ["@override", "@*.override"]
 
+# Python doesn't dictate the arguments of these special methods.
+SPECIAL_METHODS_WITH_FREE_SIGNATURE = {
+    "__call__",
+    "__init__",
+    "__init_subclass__",
+    "__new__",
+    "__post_init__",
+}
+
 ERROR_CODES = {
     "attribute": "V101",
     "class": "V102",
@@ -172,6 +181,19 @@ def _is_stub_function(node, decorator_names):
         _is_stub_statement(statement)
         or (allow_pass and isinstance(statement, ast.Pass))
         for statement in node.body
+    )
+
+
+def _has_fixed_signature(node, decorator_names):
+    """
+    Return True if the function needs its arguments even if they are unused,
+    because the base class ("@override") or Python ("__exit__") requires them.
+    """
+    return any(
+        _match(name, OVERRIDE_DECORATORS) for name in decorator_names
+    ) or (
+        _is_special_name(node.name)
+        and node.name not in SPECIAL_METHODS_WITH_FREE_SIGNATURE
     )
 
 
@@ -583,9 +605,13 @@ class Vulture(ast.NodeVisitor):
     def _define_arguments(self, node):
         """Define the arguments of a function or lambda."""
         args = node.args
+        positional_args = args.posonlyargs + args.args
+        # Ignore "cls" only as the first argument. It's not part of
+        # IGNORED_VARIABLE_NAMES, since that would also ignore its uses.
+        if positional_args and positional_args[0].arg == "cls":
+            del positional_args[0]
         for arg in [
-            *args.posonlyargs,
-            *args.args,
+            *positional_args,
             args.vararg,
             *args.kwonlyargs,
             args.kwarg,
@@ -731,11 +757,10 @@ class Vulture(ast.NodeVisitor):
                 self.defined_funcs, node.name, node, ignore=_ignore_function
             )
 
-        # Ignore arguments of stub functions (e.g., abstract methods, protocol
-        # methods and overloads), since they can't be used, and arguments of
-        # overriding methods, since the base class requires them.
-        if _is_stub_function(node, decorator_names) or any(
-            _match(name, OVERRIDE_DECORATORS) for name in decorator_names
+        # Stub functions (e.g., abstract methods, protocol methods and
+        # overloads) can't use their arguments, so ignore them.
+        if _is_stub_function(node, decorator_names) or _has_fixed_signature(
+            node, decorator_names
         ):
             self._log(f'Ignoring arguments of {typ} "{node.name}"')
         else:

@@ -521,16 +521,7 @@ class OtherClass:
     check(v.defined_methods, [])
     check(
         v.defined_vars,
-        [
-            "cls",
-            "cls",
-            "function",
-            "function",
-            "method",
-            "method",
-            "module",
-            "module",
-        ],
+        ["function", "function", "method", "method", "module", "module"],
     )
     check(v.used_names, ["classmethod", "cls", "function", "method", "module"])
     check(v.unused_attrs, [])
@@ -923,6 +914,69 @@ class Foo(Base):
 """
     )
     check(v.unused_vars, ["arg", "local", "nested_arg"])
+
+
+def test_special_method_args(v):
+    v.scan(
+        """\
+def __getattr__(name):
+    return 42
+
+class Foo:
+    def __exit__(self, exc_type, exc_value, traceback):
+        return False
+
+    async def __aexit__(self, *args):
+        return False
+
+    def __deepcopy__(self, memo):
+        local = 1
+        return self
+"""
+    )
+    check(v.unused_vars, ["local"])
+
+
+def test_special_method_args_with_free_signature(v):
+    v.scan(
+        """\
+class Foo:
+    def __new__(cls, arg1):
+        return object()
+
+    def __init__(self, arg2):
+        pass
+
+    def __call__(self, arg3):
+        pass
+
+    def __init_subclass__(cls, arg4):
+        pass
+
+    def __post_init__(self, arg5):
+        pass
+"""
+    )
+    check(v.unused_vars, ["arg1", "arg2", "arg3", "arg4", "arg5"])
+
+
+def test_cls_arg(v):
+    v.scan(
+        """\
+class Foo:
+    @classmethod
+    def class_method(cls, arg):
+        pass
+
+    @classmethod
+    def positional_only(cls, /):
+        pass
+
+def not_first(arg, cls):
+    pass
+"""
+    )
+    check(v.unused_vars, ["arg", "arg", "cls"])
 
 
 def test_non_stub_function_args(v):

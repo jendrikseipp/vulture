@@ -16,6 +16,7 @@
 * Don't crash on conditions with unhashable set items or dictionary keys, e.g., `if {[]}:` (QianEric, #452).
 * Consider names added to `__all__` with `+`, `extend()` and `append()` as used (shubhonism, #492).
 * Ignore arguments of methods decorated with `@override` (C1-BA-B1-F3, #410, #420).
+* Ignore arguments of special methods such as `__exit__`, and `cls` as the first argument (Jendrik Seipp).
 
 # 2.17 (2026-12-31)
 
