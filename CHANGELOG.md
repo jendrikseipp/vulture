@@ -12,6 +12,7 @@
 * Don't report code after a `while True` loop as unreachable when the `else` block of a nested loop breaks out of it (Pierre-Yves Le Borgne, #436).
 * Don't report unreachable code with a `yield` if removing it turns a generator into a regular function (Apoorv Darshan, #422, #423).
 * Consider names in augmented (`__all__ += [...]`) and annotated (`__all__: list = [...]`) assignments to `__all__` as used (Vincent Gao, #421).
+* Consider names in concatenated (`__all__ = [...] + sub.__all__`), extended (`__all__.extend([...])`) and appended (`__all__.append(...)`) values of `__all__` as used (shubhonism).
 * Honor `# noqa: F401` on individual lines of multi-line imports (Boulea7, #465).
 * Don't crash on conditions with unhashable set items or dictionary keys, e.g., `if {[]}:` (QianEric, #452).
 
