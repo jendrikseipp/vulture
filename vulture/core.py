@@ -635,6 +635,18 @@ class Vulture(ast.NodeVisitor):
         ):
             self._handle_new_format_string(node.func.value.value)
 
+        # ``__all__.extend(["foo", "bar"])`` and ``__all__.append("foo")``
+        if (
+            isinstance(node.func, ast.Attribute)
+            and _is__all__name(node.func.value)
+            and len(node.args) == 1
+        ):
+            arg = node.args[0]
+            if node.func.attr == "extend":
+                self._handle__all__(arg)
+            elif node.func.attr == "append" and utils.is_ast_string(arg):
+                self.used_names.add(arg.value)
+
     def _handle_new_format_string(self, s):
         def is_identifier(name):
             return bool(re.match(r"[a-zA-Z_][a-zA-Z0-9_]*", name))
@@ -756,6 +768,10 @@ class Vulture(ast.NodeVisitor):
             for elt in value.elts:
                 if utils.is_ast_string(elt):
                     self.used_names.add(elt.value)
+        elif isinstance(value, ast.BinOp) and isinstance(value.op, ast.Add):
+            # ``["foo"] + submodule.__all__``
+            self._handle__all__(value.left)
+            self._handle__all__(value.right)
 
     def visit_Assign(self, node):
         if any(_is__all__name(target) for target in node.targets):
