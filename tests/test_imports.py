@@ -447,6 +447,35 @@ __all__.append("Bar")
     check(v.unused_imports, ["Baz"])
 
 
+def test_import_with__all__concatenation_in_other_statements(v):
+    v.scan(
+        """\
+import submodule
+from define import Foo, Bar, Baz, Qux
+
+__all__: tuple = ("Foo",) + submodule.__all__
+__all__ += submodule.__all__ + ("Bar",)
+__all__.extend(["Baz"] + submodule.__all__)
+"""
+    )
+    check(v.unused_imports, ["Qux"])
+
+
+def test_import_with__all__extend_and_append_unknown_values(v):
+    v.scan(
+        """\
+from define import Foo, Bar
+
+name = "Foo"
+__all__ = []
+__all__.append(name)
+__all__.extend([x for x in dir() if x != "Bar"])
+"""
+    )
+    # Only string literals in lists and tuples are covered.
+    check(v.unused_imports, ["Foo", "Bar"])
+
+
 def test_import_with__all__extend_other_module(v):
     v.scan(
         """\
