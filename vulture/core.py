@@ -56,6 +56,16 @@ def _get_unused_items(defined_items, used_names):
     return unused_items
 
 
+def _parse(code, filename):
+    try:
+        return ast.parse(code, filename=filename, type_comments=True)
+    except SyntaxError:
+        # With type_comments=True, a comment that starts with "# type:" is a
+        # syntax error where Python doesn't allow type comments, so parse
+        # the code again without them.
+        return ast.parse(code, filename=filename)
+
+
 def _is_special_name(name):
     return name.startswith("__") and name.endswith("__")
 
@@ -73,13 +83,8 @@ def _is_test_file(filename):
     )
 
 
-def _assigns_special_variable__all__(node):
-    assert isinstance(node, ast.Assign)
-    return isinstance(node.value, (ast.List, ast.Tuple)) and any(
-        target.id == "__all__"
-        for target in node.targets
-        if isinstance(target, ast.Name)
-    )
+def _is__all__name(node):
+    return isinstance(node, ast.Name) and node.id == "__all__"
 
 
 def _ignore_class(filename, class_name):
@@ -106,6 +111,24 @@ def _ignore_method(filename, method_name):
     return _is_special_name(method_name) or (
         (method_name in PYTEST_METHOD_NAMES or method_name.startswith("test_"))
         and _is_test_file(filename)
+    )
+
+
+def _is_pytest_autouse_fixture(decorator):
+    """
+    Return True for decorators like "@pytest.fixture(autouse=True)".
+
+    Pytest runs these fixtures automatically, so tests don't need to mention
+    their names.
+    """
+    name = utils.get_decorator_name(decorator)
+    return (
+        isinstance(decorator, ast.Call)
+        and (name == "@fixture" or name.endswith(".fixture"))
+        and any(
+            kw.arg == "autouse" and utils.condition_is_always_true(kw.value)
+            for kw in decorator.keywords
+        )
     )
 
 
@@ -244,6 +267,7 @@ class Vulture(ast.NodeVisitor):
         self.unreachable_code = get_list("unreachable_code")
 
         self.used_names = utils.LoggingSet("name", self.verbose)
+        self.imported_modules = set()
 
         self.ignore_names = ignore_names or []
         self.ignore_decorators = ignore_decorators or []
@@ -287,9 +311,7 @@ class Vulture(ast.NodeVisitor):
             self.exit_code = ExitCode.InvalidInput
 
         try:
-            node = ast.parse(
-                code, filename=str(self.filename), type_comments=True
-            )
+            node = _parse(code, str(self.filename))
         except SyntaxError as err:
             handle_syntax_error(err)
         except (MemoryError, RecursionError):
@@ -304,12 +326,9 @@ class Vulture(ast.NodeVisitor):
             )
             self.exit_code = ExitCode.InvalidInput
         else:
-            # When parsing type comments, visiting can throw SyntaxError.
             try:
                 with utils.deep_recursion():
                     self.visit(node)
-            except SyntaxError as err:
-                handle_syntax_error(err)
             except RecursionError:
                 handle_recursion_error()
 
@@ -362,8 +381,12 @@ class Vulture(ast.NodeVisitor):
             else:
                 self.scan(module_string, filename=module)
 
-        unique_imports = {item.name for item in self.defined_imports}
-        for import_name in unique_imports:
+        # Also consider imported names since they may refer to modules, for
+        # example in "from compat import unittest".
+        module_names = self.imported_modules | {
+            item.name for item in self.defined_imports
+        }
+        for import_name in module_names:
             path = Path("whitelists") / (import_name + "_whitelist.py")
             if exclude_path(path):
                 self._log("Excluded whitelist:", path)
@@ -375,8 +398,20 @@ class Vulture(ast.NodeVisitor):
                     # Most imported modules don't have a whitelist.
                     continue
                 assert module_data is not None
-                module_string = module_data.decode("utf-8")
-                self.scan(module_string, filename=path)
+                self._apply_bundled_whitelist(module_data.decode("utf-8"))
+
+    def _apply_bundled_whitelist(self, code):
+        """
+        Mark the last name of each whitelist entry as used.
+
+        For example, "threading.Thread.daemon" only whitelists "daemon".
+        Also marking "threading" and "Thread" as used would hide unused
+        imports of these names.
+        """
+        for statement in ast.parse(code).body:
+            if isinstance(statement, ast.Expr):
+                assert isinstance(statement.value, ast.Attribute)
+                self.used_names.add(statement.value.attr)
 
     def get_unused_code(
         self, min_confidence=0, sort_by_size=False
@@ -481,13 +516,19 @@ class Vulture(ast.NodeVisitor):
             # We can't easily detect when "os.path" is used.
             name = name_and_alias.name.partition(".")[0]
             alias = name_and_alias.asname
-            self._define(
-                self.defined_imports,
-                alias or name,
-                node,
-                confidence=90,
-                ignore=_ignore_import,
-            )
+            if noqa.ignore_line(
+                self.noqa_lines, name_and_alias.lineno, ERROR_CODES["import"]
+            ):
+                # For example, "Decimal,  # noqa: F401" in a multi-line import.
+                self._log(f'Ignoring import "{alias or name}"')
+            else:
+                self._define(
+                    self.defined_imports,
+                    alias or name,
+                    node,
+                    confidence=90,
+                    ignore=_ignore_import,
+                )
             if alias is not None:
                 self.used_names.add(name_and_alias.name)
 
@@ -659,6 +700,9 @@ class Vulture(ast.NodeVisitor):
 
         if any(
             _match(name, self.ignore_decorators) for name in decorator_names
+        ) or any(
+            _is_pytest_autouse_fixture(decorator)
+            for decorator in node.decorator_list
         ):
             self._log(f'Ignoring {typ} "{node.name}" (decorator whitelisted)')
         elif typ == "property":
@@ -683,10 +727,17 @@ class Vulture(ast.NodeVisitor):
         self._define_arguments(node)
 
     def visit_Import(self, node):
+        # "import unittest.mock as mock" adds "unittest".
+        self.imported_modules.update(
+            alias.name.partition(".")[0] for alias in node.names
+        )
         self._add_aliases(node)
 
     def visit_ImportFrom(self, node):
         if node.module != "__future__":
+            if node.level == 0:
+                # "from unittest.mock import Mock" adds "unittest".
+                self.imported_modules.add(node.module.partition(".")[0])
             self._add_aliases(node)
 
     def visit_Name(self, node):
@@ -698,14 +749,28 @@ class Vulture(ast.NodeVisitor):
         elif isinstance(node.ctx, (ast.Param, ast.Store)):
             self._define_variable(node.id, node)
 
-    def visit_Assign(self, node):
-        if _assigns_special_variable__all__(node):
-            assert isinstance(node.value, (ast.List, ast.Tuple))
-            for elt in node.value.elts:
+    def _handle__all__(self, value):
+        # ``__all__`` may be built from a list/tuple of string literals; mark
+        # each listed name as used so its definition is not reported as dead.
+        if isinstance(value, (ast.List, ast.Tuple)):
+            for elt in value.elts:
                 if utils.is_ast_string(elt):
                     self.used_names.add(elt.value)
 
+    def visit_Assign(self, node):
+        if any(_is__all__name(target) for target in node.targets):
+            self._handle__all__(node.value)
+
+    def visit_AnnAssign(self, node):
+        # ``__all__: list[str] = [...]`` (node.value is None for a bare
+        # annotation, which _handle__all__ ignores).
+        if _is__all__name(node.target):
+            self._handle__all__(node.value)
+
     def visit_AugAssign(self, node):
+        # ``__all__ += [...]``
+        if _is__all__name(node.target):
+            self._handle__all__(node.value)
         # Augmented assignments read their target: "x += 1" and
         # "obj.x += 1" are equivalent to "x = x + 1" and
         # "obj.x = obj.x + 1", which count as uses of "x".
@@ -747,9 +812,13 @@ class Vulture(ast.NodeVisitor):
                 if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
                 else "eval"
             )
-            self.visit(
-                ast.parse(type_comment, filename="<type_comment>", mode=mode)
-            )
+            try:
+                type_node = ast.parse(type_comment, mode=mode)
+            except SyntaxError:
+                # For example, "size = 10  # type: 1 byte".
+                self._log(f'Ignoring invalid type comment "{type_comment}"')
+            else:
+                self.visit(type_node)
 
     def generic_visit(self, node):
         """Called if no explicit visitor function exists for a node."""
