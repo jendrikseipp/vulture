@@ -1,11 +1,19 @@
 import ast
 import os
 import pathlib
-import sys
 
 import pytest
 
 from vulture import utils
+
+
+def test_get_modules_skips_directories(tmp_path):
+    directory = tmp_path / "directory.py"
+    directory.mkdir()
+    module = directory / "module.py"
+    module.touch()
+
+    assert utils.get_modules([tmp_path]) == [module]
 
 
 class TestFormatPath:
@@ -45,8 +53,10 @@ def check_decorator_names(code, expected_names):
     decorator_names = []
 
     def visit_FunctionDef(node):
-        for decorator in node.decorator_list:
-            decorator_names.append(utils.get_decorator_name(decorator))
+        decorator_names.extend(
+            utils.get_decorator_name(decorator)
+            for decorator in node.decorator_list
+        )
 
     node_visitor = ast.NodeVisitor()
     node_visitor.visit_AsyncFunctionDef = visit_FunctionDef
@@ -131,15 +141,12 @@ def bar():
     check_decorator_names(code, ["@foo.bar"])
 
 
-@pytest.mark.skipif(
-    sys.version_info < (3, 9), reason="requires Python 3.9 or higher"
-)
 @pytest.mark.parametrize(
     "decorated",
     [
-        ("def foo():"),
-        ("async def foo():"),
-        ("class Foo:"),
+        "def foo():",
+        "async def foo():",
+        "class Foo:",
     ],
 )
 def test_get_decorator_name_multiple_callables(decorated):

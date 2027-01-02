@@ -47,11 +47,11 @@ between 60% and 100%, where a value of 100% signals that it is certain that the
 code won't be executed. Values below 100% are *very rough* estimates (based on
 the type of code chunk) for how likely it is that the code is unused.
 
-| Code type | Confidence value |
-| ------------------- | -- |
-| function/method/class argument, unreachable code | 100% |
-| import | 90% |
-| attribute, class, function, method, property, variable | 60% |
+| Code type                                              | Confidence value |
+|--------------------------------------------------------|------------------|
+| function/method/class argument, unreachable code       | 100%             |
+| import                                                 | 90%              |
+| attribute, class, function, method, property, variable | 60%              |
 
 You can use the `--min-confidence` flag to set the minimum confidence
 for code to be reported as unused. Use `--min-confidence 100` to only
@@ -154,6 +154,31 @@ Vulture will also ignore all variables that start with an underscore, so
 you can use `_x, y = get_pos()` to mark unused tuple assignments or
 function arguments, e.g., `def foo(x, _y)`.
 
+Vulture doesn't report the arguments of functions whose body only
+contains a docstring, `...` or `raise NotImplementedError`, such as
+abstract methods, protocol methods and overloads, since their signatures
+define an interface. For functions decorated with `@abstractmethod` or
+`@overload`, the body may also be `pass`.
+
+Vulture also doesn't report arguments that a function needs even if they
+are unused: `self` and `cls`, the arguments of methods decorated with
+`@override`, and the arguments of special methods such as `__exit__`.
+Methods like `__init__` and `__call__` are still checked, since you can
+choose their arguments freely.
+
+Pytest finds fixtures by argument name and skips arguments with default
+values. Vulture therefore treats the required arguments of test functions
+and fixtures as uses of the fixtures with these names. The same holds for
+names passed to `@pytest.mark.usefixtures()` and
+`request.getfixturevalue()`.
+
+Fields of dataclasses, Pydantic models, `TypedDict`s and similar classes
+are often only used by keyword (`Point(x=1)`) or as a string
+(`point["x"]`). Vulture therefore treats keyword arguments and strings as
+uses of the class fields with these names. Similarly, iterating over an
+enum, calling it (`Color(value)`) or passing it to a function
+(`list(Color)`) counts as a use of all its members.
+
 #### Minimum confidence
 
 Raise the minimum [confidence value](#types-of-unused-code) with the `--min-confidence` flag.
@@ -222,8 +247,9 @@ Then run `pre-commit install`. Finally, create a `pyproject.toml` file
 in your repository and specify all files that Vulture should check under
 `[tool.vulture] --> paths` (see above).
 
-There's also a [GitHub Action for Vulture](https://github.com/gtkacz/vulture-action)
-and you can use Vulture programatically. For example:
+There's also a [GitHub Action for Vulture](https://github.com/gtkacz/vulture-action),
+a [VS Code extension](https://marketplace.visualstudio.com/items?itemName=sebastienfi.dead-code-finder)
+and you can use Vulture programmatically. For example:
 
 ``` python
 import vulture
@@ -322,12 +348,15 @@ class Greeter:  # noqa: V102
 
 ## Exit codes
 
-| Exit code |                          Description                          |
-| --------- | ------------------------------------------------------------- |
-|     0     | No dead code found                                            |
-|     1     | Invalid input (file missing, syntax error, wrong encoding)    |
-|     2     | Invalid command line arguments                                |
-|     3     | Dead code found                                               |
+| Exit code | Description                                                |
+|-----------|------------------------------------------------------------|
+| 0         | No dead code found                                         |
+| 1         | Invalid input (file missing, syntax error, wrong encoding) |
+| 2         | Invalid command line arguments                             |
+| 3         | Dead code found                                            |
+
+If Vulture finds dead code but can't analyze some of the input, the exit code
+is 1.
 
 ## Similar programs
 

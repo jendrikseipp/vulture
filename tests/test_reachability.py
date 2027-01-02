@@ -1,3 +1,7 @@
+import ast
+
+import pytest
+
 from . import check_multiple_unreachable, check_unreachable, v
 
 assert v  # Silence pyflakes
@@ -42,6 +46,121 @@ def foo():
 """
     )
     check_unreachable(v, 3, 2, "return")
+
+
+def test_unreachable_yield_after_return_is_kept(v):
+    # A yield in unreachable code turns the function into a generator, so
+    # removing it would change the semantics; it must not be reported (#422).
+    v.scan(
+        """\
+async def foo():
+    return
+    yield
+"""
+    )
+    assert v.unreachable_code == []
+
+
+def test_unsatisfiable_if_with_yield_is_kept(v):
+    v.scan(
+        """\
+async def foo():
+    if False:
+        yield
+"""
+    )
+    assert v.unreachable_code == []
+
+
+def test_unreachable_yield_nested_in_loop_is_kept(v):
+    v.scan(
+        """\
+def foo():
+    return
+    for x in y:
+        yield x
+"""
+    )
+    assert v.unreachable_code == []
+
+
+def test_unreachable_without_yield_is_still_reported(v):
+    v.scan(
+        """\
+def foo():
+    return
+    print("dead")
+"""
+    )
+    check_unreachable(v, 3, 1, "return")
+
+
+def test_unreachable_yield_in_nested_function_is_reported(v):
+    # The yield belongs to the nested function, not the unreachable outer code.
+    v.scan(
+        """\
+def foo():
+    return
+
+    def bar():
+        yield
+"""
+    )
+    check_unreachable(v, 4, 2, "return")
+
+
+def test_unreachable_yield_in_ternary_is_kept(v):
+    v.scan(
+        """\
+def foo():
+    x = (yield) if False else 1
+    return x
+"""
+    )
+    assert v.unreachable_code == []
+
+
+def test_multiple_unreachable_yields_are_kept(v):
+    v.scan(
+        """\
+def foo():
+    if False:
+        yield 1
+    return
+    yield 2
+"""
+    )
+    assert v.unreachable_code == []
+
+
+def test_unreachable_yield_is_reported_if_function_stays_generator(v):
+    v.scan(
+        """\
+def foo():
+    yield 1
+    return
+    yield 2
+"""
+    )
+    check_unreachable(v, 4, 1, "return")
+
+
+def test_reachable_yield_in_nested_function_does_not_count(v):
+    v.scan(
+        """\
+def foo():
+    if False:
+        yield 1
+
+    def bar():
+        yield 2
+        return
+        yield 3
+
+    return bar
+"""
+    )
+    check_unreachable(v, 8, 1, "return")
 
 
 def test_return_pass(v):
@@ -735,7 +854,7 @@ def test_while_true_no_fall_through(v):
     v.scan(
         """\
 while True:
-    raise Exception() 
+    raise Exception()
 print(":-(")
 """
     )
@@ -747,7 +866,7 @@ def test_while_true_no_fall_through_nested(v):
         """\
 while True:
     if a > 3:
-        raise Exception() 
+        raise Exception()
     else:
         pass
 print(":-(")
@@ -774,7 +893,7 @@ def test_while_true_fall_through(v):
     v.scan(
         """\
 while True:
-    break 
+    break
 print(":-)")
 """
     )
@@ -786,7 +905,7 @@ def test_while_true_fall_through_nested(v):
         """\
 while True:
     if a > 3:
-        raise Exception() 
+        raise Exception()
     else:
         break
 print(":-(")
@@ -805,3 +924,95 @@ def foo(a):
 """
     )
     assert v.unreachable_code == []
+
+
+def test_while_true_fall_through_break_before_for_loop(v):
+    """Regression: a for-loop after an if-break in a while body must not
+    suppress the break-detection, causing a false-positive unreachable report
+    for code that follows the while loop."""
+    v.scan(
+        """\
+def foo():
+    while True:
+        if condition:
+            break
+        for item in items:
+            process(item)
+    return "reachable"
+"""
+    )
+    assert v.unreachable_code == []
+
+
+def test_while_true_fall_through_for_loop_before_break(v):
+    """Regression: a for-loop before an if-break, followed by another for-loop,
+    must not suppress break-detection (GitHub issue #412).
+    Structure: while True: for→if-break→for, then code after the loop."""
+    v.scan(
+        """\
+def foo():
+    while True:
+        for i in items:
+            process(i)
+        if condition:
+            break
+        for j in others:
+            finalize(j)
+    return "reachable"
+"""
+    )
+    assert v.unreachable_code == []
+
+
+def test_while_true_fall_through_break_in_nested_for_else(v):
+    """A break in the else block of a nested loop exits the while loop."""
+    v.scan(
+        """\
+def foo(items):
+    while True:
+        for item in items:
+            if item:
+                return item
+        else:
+            break
+    return "reachable"
+"""
+    )
+    assert v.unreachable_code == []
+
+
+def test_while_true_fall_through_break_in_nested_while_else(v):
+    v.scan(
+        """\
+def foo(a):
+    while True:
+        while a():
+            pass
+        else:
+            if a():
+                break
+    return "reachable"
+"""
+    )
+    assert v.unreachable_code == []
+
+
+def test_while_true_no_fall_through_break_in_nested_loop(v):
+    v.scan(
+        """\
+def foo(items):
+    while True:
+        for item in items:
+            break
+        else:
+            return
+    return "unreachable"
+"""
+    )
+    check_unreachable(v, 7, 1, "while")
+
+
+def test_handled_node_type_without_branch(v):
+    v.reachability._handled_node_types.add(ast.Pass)
+    with pytest.raises(AssertionError, match="Pass"):
+        v.scan("pass\n")

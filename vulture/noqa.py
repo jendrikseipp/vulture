@@ -9,7 +9,7 @@ NOQA_REGEXP = re.compile(
     # `# noqa: E123`
     # `# noqa: E123,W451,F921`
     # `# NoQA: E123,W451,F921`
-    r"# noqa(?::[\s]?(?P<codes>([A-Z]+[0-9]+(?:[,\s]+)?)+))?",
+    r"# noqa(?::\s?(?P<codes>([A-Z]+[0-9]+(?:[,\s]+)?)+))?",
     re.IGNORECASE,
 )
 
@@ -33,9 +33,8 @@ NOQA_CODE_MAP = {
 
 def _parse_error_codes(match):
     # If no error code is specified, add the line to the "all" category.
-    return [
-        c.strip() for c in (match.groupdict()["codes"] or "all").split(",")
-    ]
+    codes = match.groupdict()["codes"] or "all"
+    return [c for c in re.split(r"[,\s]+", codes) if c]
 
 
 def parse_noqa(code):

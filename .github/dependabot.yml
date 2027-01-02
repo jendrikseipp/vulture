@@ -1,8 +1,12 @@
 version: 2
 updates:
-- package-ecosystem: pip
+- package-ecosystem: github-actions
   directory: "/"
   schedule:
-    interval: daily
-    time: "04:00"
-  open-pull-requests-limit: 10
+    interval: quarterly
+  groups:
+    github-actions:
+      patterns:
+      - "*"
+  cooldown:
+    default-days: 7
