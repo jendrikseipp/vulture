@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68", "wheel"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -9,7 +9,8 @@ description = "Find dead code"
 readme = { file = "README.md", content-type = "text/markdown" }
 keywords = ["dead code removal"]
 requires-python = ">=3.11"
-license = { file = "LICENSE.txt" }
+license = "MIT"
+license-files = ["LICENSE.txt"]
 authors = [
   { name = "Jendrik Seipp", email = "jendrikseipp@gmail.com" },
 ]
@@ -17,7 +18,6 @@ classifiers = [
   "Development Status :: 5 - Production/Stable",
   "Environment :: Console",
   "Intended Audience :: Developers",
-  "License :: OSI Approved :: MIT License",
   "Programming Language :: Python",
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3.11",
@@ -43,7 +43,7 @@ vulture = "vulture.core:main"
 include-package-data = true
 
 [tool.setuptools.packages.find]
-exclude = ["tests", "tests.*"]
+include = ["vulture*"]
 
 [tool.setuptools.package-data]
 vulture = ["whitelists/*.py"]
@@ -130,9 +130,19 @@ docstring-code-format = false
 # enabled.
 docstring-code-line-length = "dynamic"
 
+[tool.ty.src]
+# Whitelists use private and deprecated names on purpose.
+exclude = ["vulture/whitelists"]
+
 [tool.coverage.run]
-omit = [".tox/*"]
+omit = [".tox/*", "vulture/whitelists/*"]
 parallel = true
+# Many tests run Vulture as a script.
+patch = ["subprocess"]
 
 [tool.pytest.ini_options]
 addopts = "--cov vulture --cov-report=html --cov-report=term --cov-report=xml --cov-append"
+filterwarnings = [
+  "error::DeprecationWarning",
+  "error::PendingDeprecationWarning",
+]

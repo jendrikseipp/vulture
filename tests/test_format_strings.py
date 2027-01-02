@@ -66,3 +66,8 @@ def foobar():
     """
     )
     check(v.used_names, ["used_var", "locals", "format"])
+
+
+def test_invalid_new_format_string(v):
+    v.scan("'{a} {'.format(**locals())")
+    check(v.used_names, ["format", "locals"])

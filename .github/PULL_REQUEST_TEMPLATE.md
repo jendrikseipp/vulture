@@ -13,4 +13,4 @@
 - [ ] I have updated the documentation in the README.md file or my changes don't require an update.
 - [ ] I have added an entry in CHANGELOG.md.
 - [ ] I have added or adapted tests to cover my changes.
-- [ ] I have run `pre-commit run --all-files` to format and lint my code.
+- [ ] I have run `uvx pre-commit run --all-files` to format and lint my code.

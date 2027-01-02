@@ -2,6 +2,7 @@ import ast
 import pathlib
 import sys
 import tokenize
+from contextlib import contextmanager
 from enum import IntEnum
 
 
@@ -41,7 +42,7 @@ def _safe_eval(node, default):
     else:
         try:
             return ast.literal_eval(node)
-        except ValueError:
+        except (TypeError, ValueError):
             return default
 
 
@@ -51,6 +52,23 @@ def condition_is_always_false(condition):
 
 def condition_is_always_true(condition):
     return _safe_eval(condition, False)
+
+
+@contextmanager
+def deep_recursion():
+    """
+    Raise the recursion limit to allow visiting all code that can be parsed.
+
+    This is safe in CPython, where calls between Python functions don't use the
+    C stack. Other implementations keep their limit.
+    """
+    old_limit = sys.getrecursionlimit()
+    if sys.implementation.name == "cpython":
+        sys.setrecursionlimit(max(old_limit, 1_000_000))
+    try:
+        yield
+    finally:
+        sys.setrecursionlimit(old_limit)
 
 
 def is_ast_string(node):
