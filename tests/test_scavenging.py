@@ -1,3 +1,5 @@
+import pytest
+
 from vulture.utils import ExitCode
 
 from . import check, v
@@ -1250,6 +1252,72 @@ print("y", "z")
     check(v.unused_vars, ["x", "z"])
     # The unused "x" is the function argument, not the class field.
     assert v.unused_vars[0].first_lineno == 8
+
+
+@pytest.mark.parametrize(
+    "base", ["Enum", "enum.Enum", "str, Enum", "IntFlag", "EnumAutoStr"]
+)
+def test_enum_bases(v, base):
+    v.scan(
+        f"""\
+class Color({base}):
+    RED = 1
+    BLUE = 2
+
+list(Color)
+"""
+    )
+    check(v.unused_vars, [])
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        "for color in Color: print(color)",
+        "[color for color in Color]",
+        "list(Color)",
+        "map(str, colors.Color)",
+        "parser.add_argument('--color', type=Color)",
+        "Color(1)",
+    ],
+)
+def test_enum_members_used_via_enum(v, code):
+    v.scan(
+        f"""\
+class Color(Enum):
+    RED = 1
+    BLUE = 2
+
+{code}
+"""
+    )
+    check(v.unused_vars, [])
+
+
+def test_enum_members_unused(v):
+    v.scan(
+        """\
+class Color(Enum):
+    RED = 1
+    BLUE = 2
+
+def is_red(color: Color) -> bool:
+    return isinstance(color, Color) and color == Color.RED
+"""
+    )
+    check(v.unused_vars, ["BLUE"])
+
+
+def test_class_fields_not_used_via_class(v):
+    v.scan(
+        """\
+class Point:
+    x = 1
+
+Point()
+"""
+    )
+    check(v.unused_vars, ["x"])
 
 
 def test_match_class_simple(v):

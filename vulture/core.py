@@ -39,6 +39,9 @@ STUB_DECORATORS = [
 # For example, "@override" and "@typing.override".
 OVERRIDE_DECORATORS = ["@override", "@*.override"]
 
+# For example, "Enum", "StrEnum" and "IntFlag".
+ENUM_BASES = ["*Enum*", "*Flag"]
+
 # Python doesn't dictate the arguments of these special methods.
 SPECIAL_METHODS_WITH_FREE_SIGNATURE = {
     "__call__",
@@ -58,6 +61,11 @@ ERROR_CODES = {
     "variable": "V107",
     "unreachable_code": "V201",
 }
+
+
+def _get_last_name(node):
+    """Return "Color" for `Color` and `colors.Color`, and "" for others."""
+    return getattr(node, "attr", getattr(node, "id", ""))
 
 
 def _get_unused_items(defined_items, used_names):
@@ -303,6 +311,9 @@ class Vulture(ast.NodeVisitor):
         # may only be used by keyword or as a string: Point(x=1), point["x"].
         self.class_fields = set()
         self.used_field_names = utils.LoggingSet("field", self.verbose)
+        # Enum members may only be used via their enum: list(Color), Color(1).
+        self.enum_members = set()  # (enum name, member name)
+        self.used_enums = set()  # may also contain other names
         self.imported_modules = set()
 
         self.ignore_names = ignore_names or []
@@ -525,9 +536,14 @@ class Vulture(ast.NodeVisitor):
 
     @property
     def unused_vars(self):
+        used_names = self.used_names | {
+            member
+            for enum, member in self.enum_members
+            if enum in self.used_enums
+        }
         return [
             item
-            for item in _get_unused_items(self.defined_vars, self.used_names)
+            for item in _get_unused_items(self.defined_vars, used_names)
             if item.name not in self.used_field_names
             or (item.filename, item.first_lineno, item.name)
             not in self.class_fields
@@ -658,7 +674,18 @@ class Vulture(ast.NodeVisitor):
         ):
             self.used_names |= set(re.findall(r"%\((\w+)\)", node.left.value))
 
+    def visit_comprehension(self, node):
+        self.used_enums.add(_get_last_name(node.iter))
+
+    visit_For = visit_comprehension
+
     def visit_Call(self, node):
+        # Color(value), list(Color)
+        if _get_last_name(node.func) not in {"isinstance", "issubclass"}:
+            self.used_enums.update(
+                map(_get_last_name, [node.func, *node.args])
+            )
+
         # Count getattr/hasattr(x, "some_attr", ...) as usage of some_attr.
         if isinstance(node.func, ast.Name) and (
             (node.func.id == "getattr" and 2 <= len(node.args) <= 3)
@@ -724,6 +751,8 @@ class Vulture(ast.NodeVisitor):
         )
 
     def visit_keyword(self, node):
+        # add_argument("--color", type=Color)
+        self.used_enums.add(_get_last_name(node.value))
         # node.arg is None for **kwargs.
         if node.arg is not None:
             self.used_field_names.add(node.arg)
@@ -733,13 +762,20 @@ class Vulture(ast.NodeVisitor):
             self.used_field_names.add(node.value)
 
     def visit_ClassDef(self, node):
-        self.class_fields.update(
-            (self.filename, name.lineno, name.id)
+        fields = [
+            name
             for statement in node.body
             if isinstance(statement, (ast.Assign, ast.AnnAssign))
             for name in ast.walk(statement)
             if isinstance(name, ast.Name) and isinstance(name.ctx, ast.Store)
+        ]
+        self.class_fields.update(
+            (self.filename, field.lineno, field.id) for field in fields
         )
+        if any(
+            _match(_get_last_name(base), ENUM_BASES) for base in node.bases
+        ):
+            self.enum_members.update((node.name, field.id) for field in fields)
         for decorator in node.decorator_list:
             if _match(
                 utils.get_decorator_name(decorator), self.ignore_decorators
