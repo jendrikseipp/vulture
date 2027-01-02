@@ -7,7 +7,7 @@
 
 Vulture finds unused code in Python programs. This is useful for
 cleaning up and finding errors in large code bases. If you run Vulture
-on both your library and test suite you can find untested code.
+on both your library and test suite, you can find untested code.
 
 Due to Python's dynamic nature, static code analyzers like Vulture are
 likely to miss some dead code. Also, code that is only called implicitly
@@ -85,25 +85,38 @@ If you want to ignore a whole file or directory, use the `--exclude` parameter
 (e.g., `--exclude "*settings.py,*/docs/*.py,*/test_*.py,*/.venv/*.py"`). The
 exclude patterns are matched against absolute paths.
 
-#### Flake8 noqa comments
+#### Noqa comments
 
-<!-- Hide noqa docs until we decide whether we want to support it.
-Another way of ignoring errors is to annotate the line causing the false
-positive with `# noqa: <ERROR_CODE>` in a trailing comment (e.g., `#
-noqa: V103`). The `ERROR_CODE` specifies what kind of dead code to
-ignore (see the table below for the list of error codes). In case no
-error code is specified, Vulture ignores all results for the line.
-(Note that the line number for decorated objects is the line number of
-the first decorator.)
--->
+You can ignore a false positive by annotating the line that causes it
+with `# noqa: <ERROR_CODE>` in a trailing comment (e.g., `# noqa: V103`).
+The error code specifies what kind of dead code to ignore. If there is no
+error code, Vulture ignores all results for the line. For decorated
+objects, the comment must be on the line of the first decorator.
 
-For compatibility with [flake8](https://flake8.pycqa.org/), Vulture
-supports the [F401 and
-F841](https://flake8.pycqa.org/en/latest/user/error-codes.html) error
-codes for ignoring unused imports (`# noqa: F401`) and unused local
-variables (`# noqa: F841`). However, we recommend using whitelists instead
-of `noqa` comments, since `noqa` comments add visual noise to the code and
-make it harder to read.
+| Error codes                  | Description      |
+| ---------------------------- | ---------------- |
+| V101                         | Unused attribute |
+| V102                         | Unused class     |
+| V103                         | Unused function  |
+| V104, F401                   | Unused import    |
+| V105                         | Unused method    |
+| V106                         | Unused property  |
+| V107, F841, ARG001 to ARG005 | Unused variable  |
+| V201                         | Unreachable code |
+
+The F codes are from [flake8](https://flake8.pycqa.org/) and the ARG codes
+from [Ruff](https://docs.astral.sh/ruff/rules/#flake8-unused-arguments-arg).
+Ruff's rule `RUF100` reports the V codes as unknown, unless you add them to
+Ruff's configuration:
+
+```toml
+[tool.ruff.lint]
+external = ["V"]
+```
+
+We recommend using whitelists instead of `noqa` comments where possible,
+since `noqa` comments add visual noise to the code and make it harder to
+read.
 
 #### Ignoring names
 
@@ -322,37 +335,6 @@ makes Vulture ignore the `greet` method:
 
     dead_code.py:1: unused import 'os' (90% confidence)
     dead_code.py:8: unused variable 'message' (60% confidence)
-
-<!-- Hide noqa docs until we decide whether we want to support it.
-**Using "# noqa"**
-
-```python
-import os  # noqa
-
-class Greeter:  # noqa: V102
-    def greet(self):  # noqa: V103
-        print("Hi")
-```
-
-## Error codes
-
-For compatibility with [flake8](https://flake8.pycqa.org/), Vulture
-supports the [F401 and
-F841](https://flake8.pycqa.org/en/latest/user/error-codes.html) error
-codes.
-
-| Error codes |    Description    |
-| ----------- | ----------------- |
-| V101        | Unused attribute  |
-| V102        | Unused class      |
-| V103        | Unused function   |
-| V104, F401  | Unused import     |
-| V105        | Unused property   |
-| V106        | Unused method     |
-| V107, F841  | Unused variable   |
-| V201        | Unreachable code  |
-
--->
 
 ## Exit codes
 

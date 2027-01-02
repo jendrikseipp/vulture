@@ -342,3 +342,17 @@ def foo():
     check(v.unused_funcs, ["foo"])
     check(v.unused_imports, [])
     check(v.unused_vars, [])
+
+
+@pytest.mark.parametrize(
+    "code", ["ARG001", "ARG002", "ARG003", "ARG004", "ARG005"]
+)
+def test_ruff_unused_argument_codes(v, code):
+    v.scan(
+        f"""\
+def foo(x):  # noqa: {code}
+    return 1
+"""
+    )
+    check(v.unused_funcs, ["foo"])
+    check(v.unused_vars, [])

@@ -22,6 +22,7 @@
 * Count iterating over an enum, calling it, e.g., `Color(value)`, and passing it to a function, e.g., `list(Color)`, as uses of all its members (anudaweerasinghe, pm3512, addykan, Jendrik Seipp, #304, #312).
 * Count names passed to `@pytest.mark.usefixtures()` and `request.getfixturevalue()` as uses of these pytest fixtures (lagom777, #500).
 * Count names passed to `attrgetter()` and `methodcaller()` as uses of these attributes and methods (baimocn, #499).
+* Support Ruff's codes `ARG001` to `ARG005` in `# noqa` comments and document Vulture's own codes (philvarner, #360, #387).
 
 # 2.17 (2026-12-31)
 

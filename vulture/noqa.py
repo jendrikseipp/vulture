@@ -18,6 +18,12 @@ NOQA_CODE_MAP = {
     "F401": "V104",
     # flake8 F841: local variable is assigned to but never used.
     "F841": "V107",
+    # Ruff ARG001 to ARG005: argument is never used.
+    "ARG001": "V107",
+    "ARG002": "V107",
+    "ARG003": "V107",
+    "ARG004": "V107",
+    "ARG005": "V107",
 }
 
 
