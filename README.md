@@ -78,6 +78,11 @@ where code is used indirectly or has to exist:
   arguments of methods decorated with `@override`, and the arguments of
   special methods such as `__exit__`. Methods like `__init__` and `__call__`
   are still checked, since you can choose their arguments freely.
+* **Decorators:** Vulture doesn't report functions and classes decorated with
+  a method of an object, such as `@app.get("/")`, since these decorators
+  usually register the function. It still reports them if the decorator is a
+  function (`@cache`) or belongs to an imported module (`@functools.cache`
+  after `import functools`).
 * **Pytest fixtures:** the arguments of test functions and fixtures count as
   uses of the fixtures with these names, unless they have default values. The
   same holds for names passed to `@pytest.mark.usefixtures()` and
@@ -142,11 +147,11 @@ You can use `--ignore-names foo*,ba[rz]` to let Vulture ignore all names
 starting with `foo` and the names `bar` and `baz`. Additionally, the
 `--ignore-decorators` option can be used to ignore the names of functions and
 classes decorated with the given decorator (but not their arguments or body).
-This is helpful for example in Flask
-projects, where you can use `--ignore-decorators "@app.route"` to ignore all
-function names with the `@app.route` decorator. Note that Vulture simplifies
-decorators it cannot parse: `@foo.bar(x, y)` becomes "@foo.bar" and
-`@foo.bar(x, y).baz` becomes "@" internally.
+This is helpful for example in Pydantic projects, where you can use
+`--ignore-decorators "@field_validator"` to ignore all function names with the
+`@field_validator` decorator. Note that Vulture simplifies decorators it cannot
+parse: `@foo.bar(x, y)` becomes "@foo.bar" and `@foo.bar(x, y).baz` becomes "@"
+internally.
 
 We recommend using whitelists instead of `--ignore-names` or
 `--ignore-decorators` whenever possible, since whitelists are
@@ -210,7 +215,7 @@ Example Config:
 ``` toml
 [tool.vulture]
 exclude = ["*file*.py", "dir/"]
-ignore_decorators = ["@app.route", "@require_*"]
+ignore_decorators = ["@field_validator", "@require_*"]
 ignore_names = ["visit_*", "do_*"]
 make_whitelist = true
 min_confidence = 80

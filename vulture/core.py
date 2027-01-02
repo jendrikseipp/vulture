@@ -323,6 +323,8 @@ class Vulture(ast.NodeVisitor):
         self.enum_members = set()  # (enum name, member name)
         self.used_enums = set()  # may also contain other names
         self.imported_modules = set()
+        # Names that the current file binds with "import x" or "import x as y".
+        self.module_names = set()
 
         self.ignore_names = ignore_names or []
         self.ignore_decorators = ignore_decorators or []
@@ -347,6 +349,7 @@ class Vulture(ast.NodeVisitor):
         self.code = code.splitlines()
         self.noqa_lines = noqa.parse_noqa(self.code)
         self.filename = filename
+        self.module_names = set()
 
         def handle_recursion_error():
             self._log(
@@ -571,6 +574,19 @@ class Vulture(ast.NodeVisitor):
                 x = " ".join(map(str, args))
                 print(x.encode(), file=file)
 
+    def _ignore_decorator(self, name):
+        """
+        Return True if functions and classes with this decorator are used.
+
+        Methods of objects, such as "@app.get", usually register the function
+        at the object. In contrast, functions of modules, such as
+        "@functools.cache", usually only change the function.
+        """
+        obj = name.removeprefix("@").partition(".")[0]
+        return _match(name, self.ignore_decorators) or (
+            "." in name and obj not in self.module_names
+        )
+
     def _add_aliases(self, node):
         """
         We delegate to this method instead of using visit_alias() to have
@@ -790,14 +806,11 @@ class Vulture(ast.NodeVisitor):
             _match(_get_last_name(base), ENUM_BASES) for base in node.bases
         ):
             self.enum_members.update((node.name, field.id) for field in fields)
-        for decorator in node.decorator_list:
-            if _match(
-                utils.get_decorator_name(decorator), self.ignore_decorators
-            ):
-                self._log(
-                    f'Ignoring class "{node.name}" (decorator whitelisted)'
-                )
-                break
+        if any(
+            self._ignore_decorator(utils.get_decorator_name(decorator))
+            for decorator in node.decorator_list
+        ):
+            self._log(f'Ignoring class "{node.name}" (because of decorator)')
         else:
             self._define(
                 self.defined_classes, node.name, node, ignore=_ignore_class
@@ -822,13 +835,10 @@ class Vulture(ast.NodeVisitor):
         else:
             typ = "function"
 
-        if any(
-            _match(name, self.ignore_decorators) for name in decorator_names
-        ) or any(
-            _is_pytest_autouse_fixture(decorator)
-            for decorator in node.decorator_list
+        if any(map(self._ignore_decorator, decorator_names)) or any(
+            map(_is_pytest_autouse_fixture, node.decorator_list)
         ):
-            self._log(f'Ignoring {typ} "{node.name}" (decorator whitelisted)')
+            self._log(f'Ignoring {typ} "{node.name}" (because of decorator)')
         elif typ == "property":
             self._define(self.defined_props, node.name, node)
         elif typ == "method":
@@ -871,6 +881,11 @@ class Vulture(ast.NodeVisitor):
         self._define_arguments(node)
 
     def visit_Import(self, node):
+        # "import os.path" adds "os" and "import numpy as np" adds "np".
+        self.module_names.update(
+            alias.asname or alias.name.partition(".")[0]
+            for alias in node.names
+        )
         # "import unittest.mock as mock" adds "unittest".
         self.imported_modules.update(
             alias.name.partition(".")[0] for alias in node.names

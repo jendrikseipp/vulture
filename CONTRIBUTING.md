@@ -137,5 +137,6 @@ think that we should reconsider one of them.
   foo: ...`).
 * Use coverage.py to detect false-positives (#109). Workflow too
   complicated.
-* Ignore some decorators by default: @app.route, @cli.command.
+* Keep a list of framework decorators to ignore by default, e.g.,
+  `@field_validator` (use --ignore-decorators instead).
 * Ignore functions in conftest.py files that start with "pytest_".

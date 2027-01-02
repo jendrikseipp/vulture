@@ -1,3 +1,7 @@
+# 2.19 (unreleased)
+
+* Don't report functions and classes decorated with a method of an object, e.g., `@app.get("/")` (Jendrik Seipp, #510).
+
 # 2.18 (2027-01-02)
 
 * Ignore arguments of functions without an implementation, e.g., abstract methods, protocol methods and overloads (Pierre-Yves Le Borgne, #309, #317, #435).
