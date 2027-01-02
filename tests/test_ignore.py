@@ -131,6 +131,8 @@ def barfoo():
 
 def test_decorated_async_functions():
     code = """\
+import a
+
 @app.route('something')
 @foobar
 async def async_function():
@@ -170,6 +172,8 @@ def foo():
 
 def test_decorated_class():
     code = """\
+import foo
+
 @barfoo
 @foo.bar('foo')
 class Bar:
@@ -178,3 +182,75 @@ class Bar:
 """
     check_ignore(code, [], [], ["Bar"])
     check_ignore(code, [], ["@bar*"], [])
+
+
+def test_decorator_is_method_of_object():
+    code = """\
+from web import app
+
+@app.get("/")
+def function():
+    unused_var = 1
+
+@app.router.get("/")
+async def async_function():
+    pass
+
+@app.register
+class Class:
+    @app.tool()
+    def method(self):
+        pass
+
+    @property
+    @app.field
+    def prop(self):
+        pass
+"""
+    check_ignore(code, [], [], ["unused_var"])
+
+
+def test_decorator_is_function():
+    code = """\
+import functools
+import os.path
+import pytest as pt
+from functools import cache
+
+@functools.cache
+def function():
+    pass
+
+@os.path.decorator
+async def async_function():
+    pass
+
+@cache
+def cached_function():
+    pass
+
+@pt.mark.slow
+class Class:
+    pass
+"""
+    check_ignore(
+        code,
+        [],
+        [],
+        ["function", "async_function", "cached_function", "Class"],
+    )
+
+
+def test_decorator_only_affects_decorated_function():
+    v = core.Vulture(verbose=True)
+    v.scan("from web import app\n@app.get\ndef foo(): pass", "a.py")
+    v.scan("def foo(): pass", "b.py")
+    check(v.unused_funcs, ["foo"])
+    assert [item.filename.name for item in v.unused_funcs] == ["b.py"]
+
+
+def test_decorator_uses_imports_of_same_file():
+    v = core.Vulture(verbose=True)
+    v.scan("import app\n@app.get\ndef foo(): pass", "a.py")
+    v.scan("from web import app\n@app.get\ndef bar(): pass", "b.py")
+    check(v.unused_funcs, ["foo"])

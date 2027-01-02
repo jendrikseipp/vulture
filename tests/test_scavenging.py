@@ -761,6 +761,7 @@ class OtherClass:
 def test_pytest_autouse_fixtures(v):
     v.scan(
         """\
+import other
 import pytest
 import pytest_asyncio
 from pytest import fixture

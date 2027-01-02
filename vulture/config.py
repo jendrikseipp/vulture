@@ -128,7 +128,8 @@ def _parse_args(args=None):
         type=csv,
         default=missing,
         help=f"Comma-separated list of decorators. Functions and classes using"
-        f' these decorators are ignored (e.g., "@app.route,@require_*").'
+        f" these decorators are ignored (e.g.,"
+        f' "@field_validator,@require_*").'
         f" {glob_help}",
     )
     parser.add_argument(
