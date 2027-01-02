@@ -10,7 +10,6 @@ cd "$(dirname ${0})/../"
 # Check dependencies.
 gh --version > /dev/null
 tox --version > /dev/null
-twine -h > /dev/null
 
 # Check for uncommitted changes.
 set +e
@@ -23,7 +22,12 @@ if [[ $retcode != 0 ]]; then
     exit 1
 fi
 
+# Jujutsu leaves HEAD detached, but pulling and pushing need a branch.
+git switch main
 git pull
+
+# Check the changelog before publishing anything.
+./dev/make-release-notes.py "$VERSION" CHANGELOG.md "$CHANGES"
 
 tox
 
@@ -37,6 +41,5 @@ git push --tags
 
 # PyPI release is created via GitHub Actions on tag push.
 
-# Add changelog to Github release.
-./dev/make-release-notes.py "$VERSION" CHANGELOG.md "$CHANGES"
+# Add changelog to GitHub release.
 gh release create v"$VERSION" --notes-file="$CHANGES"
