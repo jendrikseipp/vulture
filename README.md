@@ -1,6 +1,6 @@
 # Vulture - Find dead code
 
-[![PyPI Version](https://img.shields.io/pypi/v/vulture.svg)](https://pypi.python.org/pypi/vulture)
+[![PyPI Version](https://img.shields.io/pypi/v/vulture.svg)](https://pypi.org/project/vulture/)
 [![Conda Version](https://img.shields.io/conda/vn/conda-forge/vulture.svg)](https://anaconda.org/conda-forge/vulture)
 ![CI:Test](https://github.com/jendrikseipp/vulture/workflows/CI/badge.svg)
 [![Codecov Badge](https://codecov.io/gh/jendrikseipp/vulture/branch/main/graphs/badge.svg)](https://codecov.io/gh/jendrikseipp/vulture?branch=main)
@@ -17,7 +17,7 @@ tool for higher code quality.
 ## Features
 
 * fast: uses static code analysis
-* tested: tests itself and has complete test coverage
+* tested: checks its own code and has high test coverage
 * complements pyflakes and has the same output syntax
 * sorts unused classes and functions by size with `--sort-by-size`
 
@@ -33,8 +33,7 @@ tool for higher code quality.
     $ vulture myscript.py --min-confidence 100  # Only report 100% dead code.
 
 The provided arguments may be Python files or directories. For each
-directory Vulture analyzes all contained
-<span class="title-ref">\*.py</span> files.
+directory Vulture analyzes all contained `*.py` files.
 
 After you have found and deleted dead code, run Vulture again, because
 it may discover more dead code.
@@ -57,13 +56,39 @@ You can use the `--min-confidence` flag to set the minimum confidence
 for code to be reported as unused. Use `--min-confidence 100` to only
 report code that is guaranteed to be unused within the analyzed files.
 
+## What Vulture counts as used
+
+Vulture only looks at names. A function counts as used if its name is used
+anywhere in the analyzed files. In addition, Vulture knows some common cases
+where code is used indirectly or has to exist:
+
+* **Strings:** names in `__all__` and names passed to `getattr()`,
+  `hasattr()`, `attrgetter()` and `methodcaller()` count as used.
+* **Interfaces:** Vulture doesn't report the arguments of functions whose body
+  only contains a docstring, `...` or `raise NotImplementedError`, such as
+  abstract methods, protocol methods and overloads. For functions decorated
+  with `@abstractmethod` or `@overload`, the body may also be `pass`.
+* **Required arguments:** Vulture doesn't report `self` and `cls`, the
+  arguments of methods decorated with `@override`, and the arguments of
+  special methods such as `__exit__`. Methods like `__init__` and `__call__`
+  are still checked, since you can choose their arguments freely.
+* **Pytest fixtures:** the arguments of test functions and fixtures count as
+  uses of the fixtures with these names, unless they have default values. The
+  same holds for names passed to `@pytest.mark.usefixtures()` and
+  `request.getfixturevalue()`.
+* **Class fields:** keyword arguments (`Point(x=1)`) and strings
+  (`point["x"]`) count as uses of the fields of dataclasses, Pydantic models,
+  `TypedDict`s and similar classes with these names.
+* **Enums:** iterating over an enum, calling it (`Color(value)`) or passing it
+  to a function (`list(Color)`) counts as a use of all its members.
+
 ## Handling false positives
 
 When Vulture incorrectly reports chunks of code as unused, you have
 several options for suppressing the false positives. If fixing your false
 positives could benefit other users as well, please file an issue report.
 
-#### Whitelists
+### Whitelists
 
 The recommended option is to add used code that is reported as unused to a
 Python module and add it to the list of scanned paths. To obtain such a
@@ -79,13 +104,13 @@ make some modifications.
 We collect whitelists for common Python modules and packages in
 `vulture/whitelists/` (pull requests are welcome).
 
-#### Ignoring files
+### Ignoring files
 
 If you want to ignore a whole file or directory, use the `--exclude` parameter
 (e.g., `--exclude "*settings.py,*/docs/*.py,*/test_*.py,*/.venv/*.py"`). The
 exclude patterns are matched against absolute paths.
 
-#### Flake8 noqa comments
+### Flake8 noqa comments
 
 <!-- Hide noqa docs until we decide whether we want to support it.
 Another way of ignoring errors is to annotate the line causing the false
@@ -105,12 +130,12 @@ variables (`# noqa: F841`). However, we recommend using whitelists instead
 of `noqa` comments, since `noqa` comments add visual noise to the code and
 make it harder to read.
 
-#### Ignoring names
+### Ignoring names
 
 You can use `--ignore-names foo*,ba[rz]` to let Vulture ignore all names
 starting with `foo` and the names `bar` and `baz`. Additionally, the
-`--ignore-decorators` option can be used to ignore the names of functions
-decorated with the given decorator (but not their arguments or function body).
+`--ignore-decorators` option can be used to ignore the names of functions and
+classes decorated with the given decorator (but not their arguments or body).
 This is helpful for example in Flask
 projects, where you can use `--ignore-decorators "@app.route"` to ignore all
 function names with the `@app.route` decorator. Note that Vulture simplifies
@@ -123,13 +148,13 @@ automatically checked for syntactic correctness when passed to Vulture
 and often you can even pass them to your Python interpreter and let it
 check that all whitelisted code actually still exists in your project.
 
-#### Marking unused variables
+### Marking unused variables
 
 There are situations where you can't just remove unused variables, e.g.,
 in function signatures. The recommended solution is to use the `del`
 keyword as described in the
-[PyLint manual](http://pylint-messages.wikidot.com/messages:w0613) and on
-[StackOverflow](https://stackoverflow.com/a/14836005):
+[Pylint manual](https://pylint.readthedocs.io/en/latest/user_guide/messages/warning/unused-argument.html)
+and on [StackOverflow](https://stackoverflow.com/a/14836005):
 
 ```python
 def foo(x, y):
@@ -141,42 +166,17 @@ Vulture will also ignore all variables that start with an underscore, so
 you can use `_x, y = get_pos()` to mark unused tuple assignments or
 function arguments, e.g., `def foo(x, _y)`.
 
-Vulture doesn't report the arguments of functions whose body only
-contains a docstring, `...` or `raise NotImplementedError`, such as
-abstract methods, protocol methods and overloads, since their signatures
-define an interface. For functions decorated with `@abstractmethod` or
-`@overload`, the body may also be `pass`.
-
-Vulture also doesn't report arguments that a function needs even if they
-are unused: `self` and `cls`, the arguments of methods decorated with
-`@override`, and the arguments of special methods such as `__exit__`.
-Methods like `__init__` and `__call__` are still checked, since you can
-choose their arguments freely.
-
-Pytest finds fixtures by argument name and skips arguments with default
-values. Vulture therefore treats the required arguments of test functions
-and fixtures as uses of the fixtures with these names. The same holds for
-names passed to `@pytest.mark.usefixtures()` and
-`request.getfixturevalue()`.
-
-Fields of dataclasses, Pydantic models, `TypedDict`s and similar classes
-are often only used by keyword (`Point(x=1)`) or as a string
-(`point["x"]`). Vulture therefore treats keyword arguments and strings as
-uses of the class fields with these names. Similarly, iterating over an
-enum, calling it (`Color(value)`) or passing it to a function
-(`list(Color)`) counts as a use of all its members.
-
-#### Minimum confidence
+### Minimum confidence
 
 Raise the minimum [confidence value](#types-of-unused-code) with the `--min-confidence` flag.
 
-#### Unreachable code
+### Unreachable code
 
 If Vulture complains about code like `if False:`, you can use a Boolean
 flag `debug = False` and write `if debug:` instead. This makes the code
 more readable and silences Vulture.
 
-#### Forward references for type annotations
+### Forward references for type annotations
 
 See [#216](https://github.com/jendrikseipp/vulture/issues/216). For
 example, instead of `def foo(arg: "Sequence"): ...`, we recommend using
@@ -188,6 +188,7 @@ from __future__ import annotations
 def foo(arg: Sequence): ...
 ```
 
+Since Python 3.14, this works without the import.
 
 ## Configuration
 
@@ -225,7 +226,7 @@ following to the `.pre-commit-config.yaml` file in your repository:
 ```yaml
 repos:
   - repo: https://github.com/jendrikseipp/vulture
-    rev: 'v2.3'  # or any later Vulture version
+    rev: 'v2.17'  # or any later Vulture version
     hooks:
       - id: vulture
 ```
@@ -289,7 +290,7 @@ if __name__ == "__main__":
     hello_world()
 ```
 
-Calling :
+Calling
 
     $ vulture dead_code.py
 
@@ -394,5 +395,5 @@ issues or to make pull requests.
     [CONTRIBUTING.md](https://github.com/jendrikseipp/vulture/blob/main/CONTRIBUTING.md)
   - Release notes:
     [CHANGELOG.md](https://github.com/jendrikseipp/vulture/blob/main/CHANGELOG.md)
-  - Roadmap:
-    [TODO.md](https://github.com/jendrikseipp/vulture/blob/main/TODO.md)
+  - Known problems and ideas:
+    [open issues](https://github.com/jendrikseipp/vulture/issues)

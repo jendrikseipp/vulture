@@ -15,31 +15,25 @@ installation of vulture.
 
 ### Setting up the virtual environment
 
-You can read more about `virtualenv` in the [virtualenv
-documentation](http://virtualenv.readthedocs.org).
+Create a virtual environment (named `.venv`) with the built-in
+[venv](https://docs.python.org/3/library/venv.html) module:
 
-To install the `virtualenv` package using `pip`, run:
-
-    $ python3 -m pip install virtualenv
-
-Now you can create your own environment (named `vulture_dev`):
-
-    $ virtualenv vulture_dev
+    $ python3 -m venv .venv
 
 Now, whenever you work on the project, activate the corresponding
 environment.
 
   - On **Unix-based** systems, this can be done with:
 
-        $ source vulture_dev/bin/activate
+        $ source .venv/bin/activate
 
   - And on **Windows** this is done with:
 
-        $ vulture_dev\scripts\activate
+        $ .venv\Scripts\activate
 
 To leave the virtual environment use:
 
-    (vulture_dev)$ deactivate
+    (.venv)$ deactivate
 
 ### Installing vulture
 
@@ -51,7 +45,7 @@ install in development mode:
 ### Installing test tools
 
 Vulture uses tox for testing. You can read more about it in the [tox
-documentation](https://tox.readthedocs.io).
+documentation](https://tox.wiki).
 
 To install `tox`, run:
 
@@ -95,9 +89,32 @@ Run `pre-commit` using:
 
 ## Testing
 
-Run `tox` using:
+Run all tests and check the type annotations using:
 
     $ tox
+
+Arguments after `--` are passed to pytest. For example, run a single test
+file or only the tests with a given word in their name using:
+
+    $ tox -e py -- tests/test_noqa.py
+    $ tox -e py -- -k enum
+
+### Effect on other projects
+
+The "Primer" check of each pull request runs Vulture with and without your
+changes on projects that use Vulture. The summary page of the workflow run
+shows which reports were added and removed. To run it on your own machine
+(needs Git 2.49 or newer), commit your changes and use:
+
+    $ python3 dev/primer.py main HEAD
+
+## Changelog
+
+Describe changes that users notice at the end of the first section of
+`CHANGELOG.md`. Add your name and the numbers of the issue and the pull
+request:
+
+    * Ignore pytest fixtures with `autouse=True` (Jane Doe, #382, #446).
 
 ## Pull requests
 
@@ -122,3 +139,30 @@ commits when merging anyway.
 Take reviewer feedback positively. It's unlikely for a PR to be merged on
 the first attempt, but don’t worry that’s just how it works. It helps to
 keep the code clean.
+
+## Design decisions
+
+We decided against the following changes. Please open an issue first if you
+think that we should reconsider one of them.
+
+* Ignore hidden files and directories (might be unexpected, use
+  --exclude instead).
+* Use Assign instead of Name AST nodes for estimating the size of
+  assignments (KISS).
+* Only count lines for unused code by storing a function `get_size` in
+  Item for computing the size on demand. This is 1.5 times as slow as
+  computing no sizes.
+* Compute sizes on demand. Storing nodes increases memory usage from
+  ~120 MiB to ~580 MiB for tensorflow's Python code.
+* Detect unreachable code for `ast.Assert` (`assert False` is common
+  idiom for aborting rogue code).
+* Detect superfluous expressions like `a <= b`, `42`, `foo and bar`
+  occurring outside of a statement (hard to detect if code is
+  unneeded).
+* Detect that body of `if foo:` is unreachable if foo is only assigned
+  "false" values (complicated: e.g., `foo = []; foo.append(1); if
+  foo: ...`).
+* Use coverage.py to detect false-positives (#109). Workflow too
+  complicated.
+* Ignore some decorators by default: @app.route, @cli.command.
+* Ignore functions in conftest.py files that start with "pytest_".
