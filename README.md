@@ -160,7 +160,9 @@ these names.
 Fields of dataclasses, Pydantic models, `TypedDict`s and similar classes
 are often only used by keyword (`Point(x=1)`) or as a string
 (`point["x"]`). Vulture therefore treats keyword arguments and strings as
-uses of the class fields with these names.
+uses of the class fields with these names. Similarly, iterating over an
+enum (`list(Color)`) or looking up a member (`Color(value)`,
+`Color[name]`) counts as a use of all its members.
 
 #### Minimum confidence
 

@@ -39,6 +39,23 @@ STUB_DECORATORS = [
 # For example, "@override" and "@typing.override".
 OVERRIDE_DECORATORS = ["@override", "@*.override"]
 
+# For example, "Enum", "StrEnum" and "IntFlag".
+ENUM_BASES = ["*Enum*", "*Flag"]
+
+# These functions iterate over their arguments.
+ITERATING_FUNCTIONS = {
+    "enumerate",
+    "frozenset",
+    "iter",
+    "list",
+    "map",
+    "reversed",
+    "set",
+    "sorted",
+    "tuple",
+    "zip",
+}
+
 # Python doesn't dictate the arguments of these special methods.
 SPECIAL_METHODS_WITH_FREE_SIGNATURE = {
     "__call__",
@@ -58,6 +75,11 @@ ERROR_CODES = {
     "variable": "V107",
     "unreachable_code": "V201",
 }
+
+
+def _get_last_name(node):
+    """Return "Color" for `Color` and `colors.Color`, and "" for others."""
+    return getattr(node, "attr", getattr(node, "id", ""))
 
 
 def _get_unused_items(defined_items, used_names):
@@ -301,8 +323,12 @@ class Vulture(ast.NodeVisitor):
         self.used_names = utils.LoggingSet("name", self.verbose)
         # Fields are variables that are defined directly in a class body. They
         # may only be used by keyword or as a string: Point(x=1), point["x"].
-        self.class_fields = set()
+        # Enum members may only be used via their enum: list(Color), Color(1).
+        # Maps (filename, line, name) to the name of the enum or to None.
+        self.class_fields = {}
         self.used_field_names = utils.LoggingSet("field", self.verbose)
+        # Names of iterated, indexed and called objects (not only enums).
+        self.used_enums = set()
         self.imported_modules = set()
 
         self.ignore_names = ignore_names or []
@@ -525,12 +551,17 @@ class Vulture(ast.NodeVisitor):
 
     @property
     def unused_vars(self):
+        def is_used_field(item):
+            field = (item.filename, item.first_lineno, item.name)
+            return field in self.class_fields and (
+                item.name in self.used_field_names
+                or self.class_fields[field] in self.used_enums
+            )
+
         return [
             item
             for item in _get_unused_items(self.defined_vars, self.used_names)
-            if item.name not in self.used_field_names
-            or (item.filename, item.first_lineno, item.name)
-            not in self.class_fields
+            if not is_used_field(item)
         ]
 
     @property
@@ -658,7 +689,28 @@ class Vulture(ast.NodeVisitor):
         ):
             self.used_names |= set(re.findall(r"%\((\w+)\)", node.left.value))
 
+    def visit_For(self, node):
+        self.used_enums.add(_get_last_name(node.iter))
+
+    def visit_comprehension(self, node):
+        self.used_enums.add(_get_last_name(node.iter))
+
+    def visit_Starred(self, node):
+        # [*Color]
+        self.used_enums.add(_get_last_name(node.value))
+
+    def visit_Subscript(self, node):
+        # Color[name]
+        self.used_enums.add(_get_last_name(node.value))
+
     def visit_Call(self, node):
+        # Color(value)
+        function_name = _get_last_name(node.func)
+        self.used_enums.add(function_name)
+        # list(Color)
+        if function_name in ITERATING_FUNCTIONS:
+            self.used_enums.update(map(_get_last_name, node.args))
+
         # Count getattr/hasattr(x, "some_attr", ...) as usage of some_attr.
         if isinstance(node.func, ast.Name) and (
             (node.func.id == "getattr" and 2 <= len(node.args) <= 3)
@@ -733,8 +785,14 @@ class Vulture(ast.NodeVisitor):
             self.used_field_names.add(node.value)
 
     def visit_ClassDef(self, node):
+        is_enum = any(
+            _match(_get_last_name(base), ENUM_BASES) for base in node.bases
+        )
         self.class_fields.update(
-            (self.filename, name.lineno, name.id)
+            (
+                (self.filename, name.lineno, name.id),
+                node.name if is_enum else None,
+            )
             for statement in node.body
             if isinstance(statement, (ast.Assign, ast.AnnAssign))
             for name in ast.walk(statement)
