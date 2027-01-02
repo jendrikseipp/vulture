@@ -153,10 +153,11 @@ are unused: `self` and `cls`, the arguments of methods decorated with
 Methods like `__init__` and `__call__` are still checked, since you can
 choose their arguments freely.
 
-Pytest finds fixtures by argument name. Vulture therefore treats the
-arguments of test functions and fixtures as uses of the fixtures with
-these names. The same holds for names passed to
-`@pytest.mark.usefixtures()` and `request.getfixturevalue()`.
+Pytest finds fixtures by argument name and skips arguments with default
+values. Vulture therefore treats the required arguments of test functions
+and fixtures as uses of the fixtures with these names. The same holds for
+names passed to `@pytest.mark.usefixtures()` and
+`request.getfixturevalue()`.
 
 Fields of dataclasses, Pydantic models, `TypedDict`s and similar classes
 are often only used by keyword (`Point(x=1)`) or as a string

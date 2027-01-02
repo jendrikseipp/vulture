@@ -838,8 +838,16 @@ class Vulture(ast.NodeVisitor):
         if any(map(_is_pytest_fixture, node.decorator_list)) or (
             node.name.startswith("test_") and _is_test_file(self.filename)
         ):
+            # Pytest only requests fixtures for arguments without defaults.
+            args = node.args
+            n_required = max(0, len(args.args) - len(args.defaults))
+            self.used_names.update(arg.arg for arg in args.args[:n_required])
             self.used_names.update(
-                arg.arg for arg in node.args.args + node.args.kwonlyargs
+                arg.arg
+                for arg, default in zip(
+                    args.kwonlyargs, args.kw_defaults, strict=True
+                )
+                if default is None
             )
 
         # Stub functions (e.g., abstract methods, protocol methods and

@@ -568,6 +568,32 @@ def helper(arg):
     check(v.unused_vars, ["arg", "local"])
 
 
+def test_pytest_args_with_defaults(v):
+    v.scan(
+        """\
+import pytest
+
+@pytest.fixture
+def db():
+    pass
+
+@pytest.fixture
+def cache():
+    pass
+
+@pytest.fixture
+def data(*, cache=None, tmp_path):
+    pass
+
+def test_foo(data, db=None):
+    pass
+""",
+        filename="test_foo.py",
+    )
+    check(v.unused_funcs, ["cache", "db"])
+    check(v.unused_vars, ["cache", "db"])
+
+
 def test_pytest_fixture_args_in_normal_file(v):
     v.scan(
         """\
