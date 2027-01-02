@@ -179,7 +179,9 @@ class Thing:
     used_attr1 = 1
     used_attr2 = 2
     used_attr3 = 3
-    unused_attr = 4
+
+    def unused_attr(self):
+        pass
 
 getattr(Thing, "used_attr1")
 getattr(Thing, "used_attr2", None)
@@ -192,7 +194,8 @@ getattr("unused_attr")
 getattr(Thing, "unused_attr", 1, 2)
 """
     )
-    check(v.unused_vars, ["unused_attr"])
+    check(v.unused_vars, [])
+    check(v.unused_methods, ["unused_attr"])
     check(
         v.used_names,
         [
@@ -1173,6 +1176,80 @@ foo(1, 2)
     check(v.used_names, ["foo", "a", "b", "c", "d"])
     check(v.unused_vars, [])
     check(v.unused_funcs, [])
+
+
+def test_class_fields_used_by_keyword(v):
+    v.scan(
+        """\
+from dataclasses import dataclass
+
+
+@dataclass
+class Point:
+    x: int
+    y: int = 0
+    unused: int = 0
+
+    @classmethod
+    def create(cls, value):
+        return cls(x=value)
+
+
+Point.create(1)
+Point(0, **{}, y=1)
+"""
+    )
+    check(v.defined_vars, ["x", "y", "unused", "value"])
+    check(v.unused_vars, ["unused"])
+
+
+def test_class_fields_used_as_string(v):
+    v.scan(
+        """\
+from typing import TypedDict
+
+
+class Movie(TypedDict):
+    title: str
+    year: int
+    unused: int
+
+
+class MovieSerializer:
+    director = "Unknown"
+    language, country = "English", "UK"
+    fields = ["director", "language"]
+
+
+movie: Movie = {"title": "Brazil"}
+print(movie["year"], MovieSerializer().fields)
+"""
+    )
+    check(v.unused_vars, ["country", "unused"])
+
+
+def test_keywords_and_strings_only_use_class_fields(v):
+    v.scan(
+        """\
+class Point:
+    x = 0
+
+    def y(self):
+        z = 1
+
+
+def move(x):
+    pass
+
+
+move(x=1)
+print("y", "z")
+"""
+    )
+    check(v.unused_methods, ["y"])
+    check(v.unused_vars, ["x", "z"])
+    # The unused "x" is the function argument, not the class field.
+    assert v.unused_vars[0].first_lineno == 8
 
 
 def test_match_class_simple(v):

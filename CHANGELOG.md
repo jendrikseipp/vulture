@@ -18,6 +18,7 @@
 * Ignore arguments of methods decorated with `@override` (C1-BA-B1-F3, #410, #420).
 * Ignore arguments of special methods such as `__exit__`, and `cls` as the first argument (Jendrik Seipp).
 * Count arguments of pytest tests and fixtures as uses of the fixtures with these names (Jendrik Seipp).
+* Count keyword arguments and strings as uses of the class fields with these names, e.g., `Point(x=1)` and `point["x"]` (Jendrik Seipp, #335, #411).
 
 # 2.17 (2026-12-31)
 

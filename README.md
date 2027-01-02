@@ -157,6 +157,11 @@ Pytest finds fixtures by argument name. Vulture therefore treats the
 arguments of test functions and fixtures as uses of the fixtures with
 these names.
 
+Fields of dataclasses, Pydantic models, `TypedDict`s and similar classes
+are often only used by keyword (`Point(x=1)`) or as a string
+(`point["x"]`). Vulture therefore treats keyword arguments and strings as
+uses of the class fields with these names.
+
 #### Minimum confidence
 
 Raise the minimum [confidence value](#types-of-unused-code) with the `--min-confidence` flag.
