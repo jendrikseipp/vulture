@@ -720,6 +720,12 @@ class Vulture(ast.NodeVisitor):
             elif node.func.attr == "append" and utils.is_ast_string(arg):
                 self.used_names.add(arg.value)
 
+        # @pytest.mark.usefixtures("foo"), request.getfixturevalue("foo")
+        if _get_last_name(node.func) in {"usefixtures", "getfixturevalue"}:
+            for arg in node.args:
+                if utils.is_ast_string(arg):
+                    self.used_names.add(arg.value)
+
     def _handle_new_format_string(self, s):
         def is_identifier(name):
             return bool(re.match(r"[a-zA-Z_][a-zA-Z0-9_]*", name))

@@ -155,7 +155,8 @@ choose their arguments freely.
 
 Pytest finds fixtures by argument name. Vulture therefore treats the
 arguments of test functions and fixtures as uses of the fixtures with
-these names.
+these names. The same holds for names passed to
+`@pytest.mark.usefixtures()` and `request.getfixturevalue()`.
 
 Fields of dataclasses, Pydantic models, `TypedDict`s and similar classes
 are often only used by keyword (`Point(x=1)`) or as a string
