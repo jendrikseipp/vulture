@@ -861,6 +861,19 @@ print(":-(")
     check_unreachable(v, 3, 1, "while")
 
 
+def test_while_true_with_function(v):
+    v.scan(
+        """\
+while True:
+    def foo():
+        for x in y:
+            break
+print(":-(")
+"""
+    )
+    check_unreachable(v, 5, 1, "while")
+
+
 def test_while_true_no_fall_through_nested(v):
     v.scan(
         """\

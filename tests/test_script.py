@@ -54,8 +54,19 @@ def test_bundled_whitelists_do_not_hide_unused_imports(v, tmp_path):
     assert {item.name for item in v.unused_imports} == names
 
 
-def test_pyc():
-    assert call_vulture(["missing.pyc"]) == 1
+def test_pyc(tmp_path):
+    module = tmp_path / "module.pyc"
+    module.touch()
+    assert call_vulture([module]) == ExitCode.InvalidInput
+
+
+def test_invalid_config(tmp_path):
+    config = tmp_path / "pyproject.toml"
+    config.write_text("[tool.vulture]\nexclude = 1")
+    assert (
+        call_vulture(["--config", config, "vulture/"])
+        == ExitCode.InvalidCmdlineArguments
+    )
 
 
 def test_sort_by_size():

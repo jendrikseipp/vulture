@@ -271,3 +271,9 @@ def test_min_confidence_out_of_range(min_confidence):
     """
     with pytest.raises(InputError):
         make_config([f"--min-confidence={min_confidence}", "path"])
+
+
+def test_missing_config_file(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    config = make_config(["path"])
+    assert config == {**DEFAULTS, "paths": ["path"]}
