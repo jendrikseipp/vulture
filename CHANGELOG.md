@@ -1,3 +1,7 @@
+# next (unreleased)
+
+* Ignore spaces around commas in `--exclude`, `--ignore-decorators` and `--ignore-names` (lagom777, #512).
+
 # 2.18 (2027-01-02)
 
 * Ignore arguments of functions without an implementation, e.g., abstract methods, protocol methods and overloads (Pierre-Yves Le Borgne, #309, #317, #435).
