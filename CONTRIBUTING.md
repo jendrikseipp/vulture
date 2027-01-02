@@ -10,51 +10,19 @@ top right. Then clone your fork to your local machine:
 
 ## Installation
 
-We recommend using a Python virtual environment to isolate the
-installation of vulture.
+We use [uv](https://docs.astral.sh/uv/) for development. After
+[installing uv](https://docs.astral.sh/uv/getting-started/installation/),
+you don't need to set up anything else, since uv installs all other tools
+when you first use them.
 
-### Setting up the virtual environment
+Run your version of Vulture with:
 
-Create a virtual environment (named `.venv`) with the built-in
-[venv](https://docs.python.org/3/library/venv.html) module:
-
-    $ python3 -m venv .venv
-
-Now, whenever you work on the project, activate the corresponding
-environment.
-
-  - On **Unix-based** systems, this can be done with:
-
-        $ source .venv/bin/activate
-
-  - And on **Windows** this is done with:
-
-        $ .venv\Scripts\activate
-
-To leave the virtual environment use:
-
-    (.venv)$ deactivate
-
-### Installing vulture
-
-Navigate to your cloned `vulture` directory, and run the following to
-install in development mode:
-
-    $ pip install --editable .
-
-### Installing test tools
-
-Vulture uses tox for testing. You can read more about it in the [tox
-documentation](https://tox.wiki).
-
-To install `tox`, run:
-
-    $ pip install tox
+    $ uv run vulture myscript.py
 
 It's also recommended that you use `pre-commit` to catch style errors
-early:
+before each commit:
 
-    $ pip install pre-commit
+    $ uv tool install pre-commit
     $ pre-commit install
 
 ## Coding standards
@@ -85,19 +53,24 @@ like adding type hints.
 
 Run `pre-commit` using:
 
-    $ pre-commit run --all-files
+    $ uvx pre-commit run --all-files
 
 ## Testing
 
-Run all tests and check the type annotations using:
+Vulture uses [tox](https://tox.wiki) for testing. Run all tests and check
+the type annotations using:
 
-    $ tox
+    $ uvx tox
+
+To use a different Python version, run:
+
+    $ uvx --python 3.11 tox
 
 Arguments after `--` are passed to pytest. For example, run a single test
 file or only the tests with a given word in their name using:
 
-    $ tox -e py -- tests/test_noqa.py
-    $ tox -e py -- -k enum
+    $ uvx tox -e py -- tests/test_noqa.py
+    $ uvx tox -e py -- -k enum
 
 ### Effect on other projects
 
@@ -106,7 +79,7 @@ changes on projects that use Vulture. The summary page of the workflow run
 shows which reports were added and removed. To run it on your own machine
 (needs Git 2.49 or newer), commit your changes and use:
 
-    $ python3 dev/primer.py main HEAD
+    $ uv run dev/primer.py main HEAD
 
 ## Changelog
 

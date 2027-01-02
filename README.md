@@ -23,7 +23,13 @@ tool for higher code quality.
 
 ## Installation
 
+    $ uv tool install vulture  # or
     $ pip install vulture
+
+With [uv](https://docs.astral.sh/uv/), you can also run Vulture without
+installing it:
+
+    $ uvx vulture myscript.py
 
 ## Usage
 
