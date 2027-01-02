@@ -184,8 +184,8 @@ example, instead of `def foo(arg: "Sequence"): ...`, we recommend using
 ``` python
 from __future__ import annotations
 
-def foo(arg: Sequence):
-    ...
+
+def foo(arg: Sequence): ...
 ```
 
 
@@ -242,7 +242,7 @@ and you can use Vulture programmatically. For example:
 import vulture
 
 v = vulture.Vulture()
-v.scavenge(['.'])
+v.scavenge(["."])
 unused_code = v.get_unused_code()  # returns a list of `Item` objects
 ```
 
@@ -271,9 +271,11 @@ Consider the following Python script (`dead_code.py`):
 ``` python
 import os
 
+
 class Greeter:
     def greet(self):
         print("Hi")
+
 
 def hello_world():
     message = "Hello, world!"
@@ -281,6 +283,7 @@ def hello_world():
     func_name = "greet"
     greet_func = getattr(greeter, func_name)
     greet_func()
+
 
 if __name__ == "__main__":
     hello_world()
@@ -293,8 +296,8 @@ Calling :
 results in the following output:
 
     dead_code.py:1: unused import 'os' (90% confidence)
-    dead_code.py:4: unused function 'greet' (60% confidence)
-    dead_code.py:8: unused variable 'message' (60% confidence)
+    dead_code.py:5: unused method 'greet' (60% confidence)
+    dead_code.py:10: unused variable 'message' (60% confidence)
 
 Vulture correctly reports `os` and `message` as unused but it fails to
 detect that `greet` is actually used. The recommended method to deal
@@ -308,6 +311,7 @@ the program above, a whitelist could look as follows:
 ``` python
 # whitelist_dead_code.py
 from dead_code import Greeter
+
 Greeter.greet
 ```
 
@@ -321,13 +325,14 @@ Passing both the original program and the whitelist to Vulture
 makes Vulture ignore the `greet` method:
 
     dead_code.py:1: unused import 'os' (90% confidence)
-    dead_code.py:8: unused variable 'message' (60% confidence)
+    dead_code.py:10: unused variable 'message' (60% confidence)
 
 <!-- Hide noqa docs until we decide whether we want to support it.
 **Using "# noqa"**
 
 ```python
 import os  # noqa
+
 
 class Greeter:  # noqa: V102
     def greet(self):  # noqa: V103
