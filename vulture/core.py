@@ -720,12 +720,8 @@ class Vulture(ast.NodeVisitor):
             elif node.func.attr == "append" and utils.is_ast_string(arg):
                 self.used_names.add(arg.value)
 
-        # Count ``@pytest.mark.usefixtures("foo", "bar")`` and
-        # ``request.getfixturevalue("foo")`` as usage of these fixtures.
-        if isinstance(node.func, ast.Attribute) and node.func.attr in {
-            "usefixtures",
-            "getfixturevalue",
-        }:
+        # @pytest.mark.usefixtures("foo"), request.getfixturevalue("foo")
+        if _get_last_name(node.func) in {"usefixtures", "getfixturevalue"}:
             for arg in node.args:
                 if utils.is_ast_string(arg):
                     self.used_names.add(arg.value)
