@@ -1391,6 +1391,7 @@ list(Color)
         "map(str, colors.Color)",
         "parser.add_argument('--color', type=Color)",
         "Color(1)",
+        "[*Color]",
     ],
 )
 def test_enum_members_used_via_enum(v, code):

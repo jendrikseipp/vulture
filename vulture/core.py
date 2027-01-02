@@ -687,6 +687,11 @@ class Vulture(ast.NodeVisitor):
 
     visit_For = visit_comprehension
 
+    def visit_Starred(self, node):
+        # [*Color]
+        if isinstance(node.ctx, ast.Load):
+            self.used_enums.add(_get_last_name(node.value))
+
     def visit_Call(self, node):
         # Color(value), list(Color)
         if _get_last_name(node.func) not in {"isinstance", "issubclass"}:
