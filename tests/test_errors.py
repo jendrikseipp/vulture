@@ -22,6 +22,10 @@ def test_null_byte(v):
     assert int(v.report()) == ExitCode.InvalidInput
 
 
+@pytest.mark.skipif(
+    sys.implementation.name != "cpython",
+    reason="Vulture only raises the recursion limit in CPython",
+)
 def test_deeply_nested_code():
     old_limit = sys.getrecursionlimit()
     # Verbose mode is slow for this code since it dumps all nested nodes.

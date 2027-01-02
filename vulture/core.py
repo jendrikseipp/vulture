@@ -890,7 +890,7 @@ class Vulture(ast.NodeVisitor):
             and node.id not in IGNORED_VARIABLE_NAMES
         ):
             self.used_names.add(node.id)
-        elif isinstance(node.ctx, (ast.Param, ast.Store)):
+        elif isinstance(node.ctx, ast.Store):
             self._define_variable(node.id, node)
 
     def _handle__all__(self, value):
