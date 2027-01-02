@@ -63,7 +63,7 @@ When Vulture incorrectly reports chunks of code as unused, you have
 several options for suppressing the false positives. If fixing your false
 positives could benefit other users as well, please file an issue report.
 
-#### Ignoring lines with whitelists
+#### Whitelists
 
 The recommended option is to add used code that is reported as unused to a
 Python module and add it to the list of scanned paths. To obtain such a
@@ -85,38 +85,38 @@ If you want to ignore a whole file or directory, use the `--exclude` parameter
 (e.g., `--exclude "*settings.py,*/docs/*.py,*/test_*.py,*/.venv/*.py"`). The
 exclude patterns are matched against absolute paths.
 
-#### Ignoring lines with flake8 noqa comments
+#### Noqa comments
 
-Another way of ignoring errors is to annotate the line causing the false
-positive with `# noqa: <ERROR_CODE>` in a trailing comment (e.g.,
-`#noqa: V103`). The `ERROR_CODE` specifies what kind of dead code to
-ignore (see the table below for the list of error codes). In case no
-error code is specified, Vulture ignores all results for the line.
-(Note that the line number for decorated objects is the line number of
-the first decorator.)
+You can ignore a false positive by annotating the line that causes it
+with `# noqa: <ERROR_CODE>` in a trailing comment (e.g., `# noqa: V103`).
+The error code specifies what kind of dead code to ignore. If there is no
+error code, Vulture ignores all results for the line. For decorated
+objects, the comment must be on the line of the first decorator.
 
-For compatibility with [flake8](https://flake8.pycqa.org/), Vulture
-supports the [F401 and
-F841](https://flake8.pycqa.org/en/latest/user/error-codes.html) error
-codes for ignoring unused imports (`# noqa: F401`) and unused local
-variables (`# noqa: F841`) and the [ruff](https://docs.astral.sh/ruff) 
-[flake8-unused-arguments (ARG)](https://docs.astral.sh/ruff/rules/#flake8-unused-arguments-arg)
-codes.
+| Error codes                  | Description      |
+| ---------------------------- | ---------------- |
+| V101                         | Unused attribute |
+| V102                         | Unused class     |
+| V103                         | Unused function  |
+| V104, F401                   | Unused import    |
+| V105                         | Unused method    |
+| V106                         | Unused property  |
+| V107, F841, ARG001 to ARG005 | Unused variable  |
+| V201                         | Unreachable code |
 
-| Error codes                                        | Description      |
-| -------------------------------------------------- | ---------------- |
-| V101                                               | Unused attribute |
-| V102                                               | Unused class     |
-| V103                                               | Unused function  |
-| V104, F401                                         | Unused import    |
-| V105                                               | Unused property  |
-| V106                                               | Unused method    |
-| V107, F841, ARG001, ARG002, ARG003, ARG004, ARG005 | Unused variable  |
-| V201                                               | Unreachable code |
+The F codes are from [flake8](https://flake8.pycqa.org/) and the ARG codes
+from [Ruff](https://docs.astral.sh/ruff/rules/#flake8-unused-arguments-arg).
+Ruff's rule `RUF100` reports the V codes as unknown, unless you add them to
+Ruff's configuration:
 
-However, we recommend using whitelists instead
-of `noqa` comments, since `noqa` comments add visual noise to the code and
-make it harder to read.
+```toml
+[tool.ruff.lint]
+external = ["V"]
+```
+
+We recommend using whitelists instead of `noqa` comments where possible,
+since `noqa` comments add visual noise to the code and make it harder to
+read.
 
 #### Ignoring names
 
@@ -335,16 +335,6 @@ makes Vulture ignore the `greet` method:
 
     dead_code.py:1: unused import 'os' (90% confidence)
     dead_code.py:8: unused variable 'message' (60% confidence)
-
-**Using "# noqa"**
-
-```python
-import os  # noqa: V104
-
-class Greeter:  # noqa: V102
-    def greet(self):  # noqa: V103
-        x = "x"  # noqa: V107
-```
 
 ## Exit codes
 
