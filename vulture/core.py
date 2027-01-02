@@ -42,6 +42,14 @@ OVERRIDE_DECORATORS = ["@override", "@*.override"]
 # For example, "Enum", "StrEnum" and "IntFlag".
 ENUM_BASES = ["*Enum*", "*Flag"]
 
+# These functions use the objects whose names they receive as strings.
+FUNCTIONS_THAT_USE_NAMES = {
+    "attrgetter",
+    "getfixturevalue",
+    "methodcaller",
+    "usefixtures",
+}
+
 # Python doesn't dictate the arguments of these special methods.
 SPECIAL_METHODS_WITH_FREE_SIGNATURE = {
     "__call__",
@@ -720,11 +728,11 @@ class Vulture(ast.NodeVisitor):
             elif node.func.attr == "append" and utils.is_ast_string(arg):
                 self.used_names.add(arg.value)
 
-        # @pytest.mark.usefixtures("foo"), request.getfixturevalue("foo")
-        if _get_last_name(node.func) in {"usefixtures", "getfixturevalue"}:
+        # attrgetter("foo.bar"), @pytest.mark.usefixtures("foo")
+        if _get_last_name(node.func) in FUNCTIONS_THAT_USE_NAMES:
             for arg in node.args:
                 if utils.is_ast_string(arg):
-                    self.used_names.add(arg.value)
+                    self.used_names.update(arg.value.split("."))
 
     def _handle_new_format_string(self, s):
         def is_identifier(name):

@@ -211,6 +211,36 @@ getattr(Thing, "unused_attr", 1, 2)
     )
 
 
+def test_attrgetter_and_methodcaller(v):
+    v.scan(
+        """\
+from operator import attrgetter, methodcaller
+import operator
+
+class Thing:
+    def __init__(self):
+        self.attr = 1
+        self.child = None
+        self.child_attr = 2
+        self.other_attr = 3
+        self.unused_attr = 4
+
+    def used_method(self):
+        pass
+
+    def unused_method(self):
+        pass
+
+key = attrgetter("attr", "child.child_attr")
+call = methodcaller("used_method")
+other_key = operator.attrgetter("other_attr")
+print(key, call, other_key)
+"""
+    )
+    check(v.unused_attrs, ["unused_attr"])
+    check(v.unused_methods, ["unused_method"])
+
+
 def test_callback1(v):
     v.scan(
         """\
