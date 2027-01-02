@@ -1,3 +1,5 @@
+import pytest
+
 from vulture.utils import ExitCode
 
 from . import check, v
@@ -179,7 +181,9 @@ class Thing:
     used_attr1 = 1
     used_attr2 = 2
     used_attr3 = 3
-    unused_attr = 4
+
+    def unused_attr(self):
+        pass
 
 getattr(Thing, "used_attr1")
 getattr(Thing, "used_attr2", None)
@@ -192,7 +196,8 @@ getattr("unused_attr")
 getattr(Thing, "unused_attr", 1, 2)
 """
     )
-    check(v.unused_vars, ["unused_attr"])
+    check(v.unused_vars, [])
+    check(v.unused_methods, ["unused_attr"])
     check(
         v.used_names,
         [
@@ -204,6 +209,36 @@ getattr(Thing, "unused_attr", 1, 2)
             "used_attr3",
         ],
     )
+
+
+def test_attrgetter_and_methodcaller(v):
+    v.scan(
+        """\
+from operator import attrgetter, methodcaller
+import operator
+
+class Thing:
+    def __init__(self):
+        self.attr = 1
+        self.child = None
+        self.child_attr = 2
+        self.other_attr = 3
+        self.unused_attr = 4
+
+    def used_method(self):
+        pass
+
+    def unused_method(self):
+        pass
+
+key = attrgetter("attr", "child.child_attr")
+call = methodcaller("used_method")
+other_key = operator.attrgetter("other_attr")
+print(key, call, other_key)
+"""
+    )
+    check(v.unused_attrs, ["unused_attr"])
+    check(v.unused_methods, ["unused_method"])
 
 
 def test_callback1(v):
@@ -521,16 +556,7 @@ class OtherClass:
     check(v.defined_methods, [])
     check(
         v.defined_vars,
-        [
-            "cls",
-            "cls",
-            "function",
-            "function",
-            "method",
-            "method",
-            "module",
-            "module",
-        ],
+        ["function", "function", "method", "method", "module", "module"],
     )
     check(v.used_names, ["classmethod", "cls", "function", "method", "module"])
     check(v.unused_attrs, [])
@@ -538,6 +564,139 @@ class OtherClass:
     check(v.unused_funcs, ["other_func"])
     check(v.unused_methods, [])
     check(v.unused_vars, [])
+
+
+def test_pytest_fixture_args(v):
+    code = """\
+import pytest
+from pytest import fixture
+
+@pytest.fixture
+def db():
+    pass
+
+@fixture(scope="session")
+async def user(db):
+    pass
+
+@pytest.fixture
+def unused_fixture():
+    pass
+
+def test_foo(user, *, tmp_path):
+    pass
+
+class TestFoo:
+    async def test_bar(self, monkeypatch):
+        local = 1
+
+def helper(arg):
+    pass
+"""
+    v.scan(code, filename="tests/test_foo.py")
+    check(v.unused_funcs, ["helper", "unused_fixture"])
+    check(v.unused_vars, ["arg", "local"])
+
+
+def test_pytest_args_with_defaults(v):
+    v.scan(
+        """\
+import pytest
+
+@pytest.fixture
+def db():
+    pass
+
+@pytest.fixture
+def cache():
+    pass
+
+@pytest.fixture
+def data(*, cache=None, tmp_path):
+    pass
+
+def test_foo(data, db=None):
+    pass
+""",
+        filename="test_foo.py",
+    )
+    check(v.unused_funcs, ["cache", "db"])
+    check(v.unused_vars, ["cache", "db"])
+
+
+def test_pytest_fixture_args_in_normal_file(v):
+    v.scan(
+        """\
+import pytest
+
+@pytest.fixture
+def db(tmp_path):
+    pass
+
+def test_foo(db, arg):
+    pass
+""",
+        filename="plugin.py",
+    )
+    # Plugins can define fixtures, but only test files contain tests.
+    check(v.unused_funcs, ["db", "test_foo"])
+    check(v.unused_vars, ["arg", "db"])
+
+
+def test_pytest_fixtures_requested_by_name(v):
+    v.scan(
+        """\
+import pytest
+
+pytestmark = [pytest.mark.usefixtures("module_fixture")]
+
+@pytest.fixture
+def module_fixture():
+    pass
+
+@pytest.fixture
+def class_fixture():
+    pass
+
+@pytest.fixture
+def first_fixture():
+    pass
+
+@pytest.fixture
+def second_fixture():
+    pass
+
+@pytest.fixture
+def param_fixture():
+    pass
+
+@pytest.fixture
+def dynamic_fixture():
+    pass
+
+@pytest.fixture
+def unused_fixture():
+    pass
+
+@pytest.mark.usefixtures("class_fixture")
+class TestFoo:
+    @pytest.mark.usefixtures("first_fixture", "second_fixture")
+    def test_foo(self):
+        pass
+
+@pytest.mark.parametrize(
+    "x", [pytest.param(1, marks=pytest.mark.usefixtures("param_fixture"))]
+)
+def test_bar(x, request):
+    request.getfixturevalue("dynamic_fixture")
+
+@pytest.mark.usefixtures(*NAMES)
+def test_baz(request):
+    request.getfixturevalue(NAMES[0])
+""",
+        filename="tests/test_foo.py",
+    )
+    check(v.unused_funcs, ["unused_fixture"])
 
 
 def test_async_function_name_in_test_file(v):
@@ -597,6 +756,73 @@ class OtherClass:
     check(v.unused_attrs, [])
     check(v.unused_classes, ["BasicTestCase", "OtherClass", "TestClass"])
     check(v.unused_funcs, ["other_func", "test_func"])
+
+
+def test_pytest_autouse_fixtures(v):
+    v.scan(
+        """\
+import pytest
+import pytest_asyncio
+from pytest import fixture
+
+flag = True
+
+@pytest.fixture(autouse=True)
+def auto_sync():
+    dead_local = 1
+
+@fixture(scope="session", autouse=True)
+async def auto_imported():
+    pass
+
+@pytest_asyncio.fixture(autouse=True)
+async def auto_async():
+    pass
+
+@pytest.fixture
+def unused_bare():
+    pass
+
+@pytest.fixture()
+def unused_call():
+    pass
+
+@pytest.fixture(autouse=False)
+def unused_false():
+    pass
+
+@pytest.fixture(autouse=flag)
+def unused_dynamic():
+    pass
+
+@other.decorator(autouse=True)
+def unused_other():
+    pass
+
+class TestSuite:
+    @pytest.fixture(autouse=True)
+    def auto_method(self):
+        pass
+
+    @pytest.fixture(autouse=False)
+    def unused_method(self):
+        pass
+""",
+        filename="conftest.py",
+    )
+    check(v.unused_imports, [])
+    check(
+        v.unused_funcs,
+        [
+            "unused_bare",
+            "unused_call",
+            "unused_dynamic",
+            "unused_false",
+            "unused_other",
+        ],
+    )
+    check(v.unused_methods, ["unused_method"])
+    check(v.unused_vars, ["dead_local"])
 
 
 def test_global_attribute(v):
@@ -693,6 +919,255 @@ def foo(*bar):
     check(v.unused_vars, ["bar"])
 
 
+def test_unused_args_of_all_kinds(v):
+    v.scan(
+        """\
+def foo(a, /, b, *c, d, **e):
+    pass
+
+bar = lambda f, /, g, *h, i, **j: None
+"""
+    )
+    args = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"]
+    check(v.defined_vars, ["bar", *args])
+    check(v.unused_vars, ["bar", *args])
+
+
+def test_stub_function_args_ellipsis(v):
+    v.scan(
+        """\
+from typing import Protocol, overload
+
+class Greeter(Protocol):
+    def greet(self, name: str) -> str: ...
+
+@overload
+def convert(value: int) -> int: ...
+@overload
+def convert(value: str) -> str: ...
+def convert(value):
+    return value
+"""
+    )
+    check(v.defined_vars, ["value"])
+    check(v.unused_vars, [])
+    check(v.unused_methods, ["greet"])
+
+
+def test_stub_function_args_docstring(v):
+    v.scan(
+        """\
+import abc
+
+class Base(abc.ABC):
+    @abc.abstractmethod
+    def start(self, arg1):
+        \"\"\"Start with arg1.\"\"\"
+
+    @abc.abstractmethod
+    def stop(self, arg2):
+        \"\"\"Stop with arg2.\"\"\"
+        ...
+"""
+    )
+    check(v.defined_vars, [])
+    check(v.unused_methods, ["start", "stop"])
+
+
+def test_stub_function_args_not_implemented(v):
+    v.scan(
+        """\
+class Base:
+    def start(self, arg1):
+        raise NotImplementedError
+
+    def stop(self, arg2):
+        \"\"\"Stop with arg2.\"\"\"
+        raise NotImplementedError(f"{type(self)} must implement stop()")
+"""
+    )
+    check(v.defined_vars, [])
+    check(v.unused_methods, ["start", "stop"])
+
+
+def test_stub_function_args_pass(v):
+    v.scan(
+        """\
+import abc
+import typing
+from abc import abstractmethod
+from typing import overload
+
+class Base(abc.ABC):
+    @abc.abstractmethod
+    def start(self, arg1):
+        pass
+
+    @classmethod
+    @abstractmethod
+    async def stop(cls, arg2):
+        \"\"\"Stop with arg2.\"\"\"
+        pass
+
+@overload
+def convert(arg3: int): pass
+@typing.overload
+def convert(arg3: str): pass
+
+@abstractmethod
+def not_only_pass(arg4):
+    pass
+    return 42
+
+@other.decorator
+def other(arg5):
+    pass
+"""
+    )
+    check(v.unused_vars, ["arg4", "arg5"])
+
+
+def test_stub_function_annotations_and_defaults_are_used(v):
+    v.scan(
+        """\
+from foo import Bar, Baz, default
+
+def stub(arg: Bar = default) -> Baz: ...
+"""
+    )
+    check(v.unused_imports, [])
+    check(v.unused_vars, [])
+
+
+def test_override_args(v):
+    v.scan(
+        """\
+import typing
+import typing_extensions as te
+from typing import override
+
+class Foo(Base):
+    @override
+    def method(self, arg1, /, arg2, *args, arg3=None, **kwargs):
+        pass
+
+    @typing.override
+    async def async_method(self, arg4):
+        return 42
+
+    @classmethod
+    @te.override
+    def class_method(cls, arg5):
+        return cls
+"""
+    )
+    check(v.unused_vars, [])
+
+
+def test_override_does_not_hide_other_unused_variables(v):
+    v.scan(
+        """\
+from typing import override
+
+class Foo(Base):
+    @override
+    def method(self, arg):
+        local = 1
+
+        def nested(nested_arg):
+            pass
+
+    def other_method(self, arg):
+        pass
+"""
+    )
+    check(v.unused_vars, ["arg", "local", "nested_arg"])
+
+
+def test_special_method_args(v):
+    v.scan(
+        """\
+def __getattr__(name):
+    return 42
+
+class Foo:
+    def __exit__(self, exc_type, exc_value, traceback):
+        return False
+
+    async def __aexit__(self, *args):
+        return False
+
+    def __deepcopy__(self, memo):
+        local = 1
+        return self
+"""
+    )
+    check(v.unused_vars, ["local"])
+
+
+def test_special_method_args_with_free_signature(v):
+    v.scan(
+        """\
+class Foo:
+    def __new__(cls, arg1):
+        return object()
+
+    def __init__(self, arg2):
+        pass
+
+    def __call__(self, arg3):
+        pass
+
+    def __init_subclass__(cls, arg4):
+        pass
+
+    def __post_init__(self, arg5):
+        pass
+"""
+    )
+    check(v.unused_vars, ["arg1", "arg2", "arg3", "arg4", "arg5"])
+
+
+def test_cls_arg(v):
+    v.scan(
+        """\
+class Foo:
+    @classmethod
+    def class_method(cls, arg):
+        pass
+
+    @classmethod
+    def positional_only(cls, /):
+        pass
+
+def not_first(arg, cls):
+    pass
+"""
+    )
+    check(v.unused_vars, ["arg", "arg", "cls"])
+
+
+def test_non_stub_function_args(v):
+    v.scan(
+        """\
+def foo(arg1):
+    pass
+
+def bar(arg2):
+    \"\"\"Docstring.\"\"\"
+    return 42
+
+def baz(arg3):
+    raise ValueError
+
+def qux(arg4):
+    raise NotImplementedError
+    return 42
+"""
+    )
+    check(v.unused_vars, ["arg1", "arg2", "arg3", "arg4"])
+
+
 def test_multiple_definition(v):
     v.scan(
         """\
@@ -766,14 +1241,37 @@ for x in []:  # type: Any
 def test_invalid_type_comment(v):
     v.scan(
         """\
+import os
+
 def bad():
     # type: bogus
     pass
+
+size = 10  # type: 1 byte
 bad()
+print(os, size)
 """
     )
 
-    assert v.exit_code == ExitCode.InvalidInput
+    assert v.report() == ExitCode.NoDeadCode
+
+
+def test_comments_that_are_not_type_comments(v):
+    v.scan(
+        """\
+import os
+
+header = (
+    b"x"
+    # type: 1 byte
+    + b"0"
+)
+print(header)  # type: (bytes) -> None
+"""
+    )
+
+    check(v.unused_imports, ["os"])
+    assert v.report() == ExitCode.DeadCode
 
 
 def test_unused_args_with_del(v):
@@ -792,6 +1290,146 @@ foo(1, 2)
     check(v.used_names, ["foo", "a", "b", "c", "d"])
     check(v.unused_vars, [])
     check(v.unused_funcs, [])
+
+
+def test_class_fields_used_by_keyword(v):
+    v.scan(
+        """\
+from dataclasses import dataclass
+
+
+@dataclass
+class Point:
+    x: int
+    y: int = 0
+    unused: int = 0
+
+    @classmethod
+    def create(cls, value):
+        return cls(x=value)
+
+
+Point.create(1)
+Point(0, **{}, y=1)
+"""
+    )
+    check(v.defined_vars, ["x", "y", "unused", "value"])
+    check(v.unused_vars, ["unused"])
+
+
+def test_class_fields_used_as_string(v):
+    v.scan(
+        """\
+from typing import TypedDict
+
+
+class Movie(TypedDict):
+    title: str
+    year: int
+    unused: int
+
+
+class MovieSerializer:
+    director = "Unknown"
+    language, country = "English", "UK"
+    fields = ["director", "language"]
+
+
+movie: Movie = {"title": "Brazil"}
+print(movie["year"], MovieSerializer().fields)
+"""
+    )
+    check(v.unused_vars, ["country", "unused"])
+
+
+def test_keywords_and_strings_only_use_class_fields(v):
+    v.scan(
+        """\
+class Point:
+    x = 0
+
+    def y(self):
+        z = 1
+
+
+def move(x):
+    pass
+
+
+move(x=1)
+print("y", "z")
+"""
+    )
+    check(v.unused_methods, ["y"])
+    check(v.unused_vars, ["x", "z"])
+    # The unused "x" is the function argument, not the class field.
+    assert v.unused_vars[0].first_lineno == 8
+
+
+@pytest.mark.parametrize(
+    "base", ["Enum", "enum.Enum", "str, Enum", "IntFlag", "EnumAutoStr"]
+)
+def test_enum_bases(v, base):
+    v.scan(
+        f"""\
+class Color({base}):
+    RED = 1
+    BLUE = 2
+
+list(Color)
+"""
+    )
+    check(v.unused_vars, [])
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        "for color in Color: print(color)",
+        "[color for color in Color]",
+        "list(Color)",
+        "map(str, colors.Color)",
+        "parser.add_argument('--color', type=Color)",
+        "Color(1)",
+    ],
+)
+def test_enum_members_used_via_enum(v, code):
+    v.scan(
+        f"""\
+class Color(Enum):
+    RED = 1
+    BLUE = 2
+
+{code}
+"""
+    )
+    check(v.unused_vars, [])
+
+
+def test_enum_members_unused(v):
+    v.scan(
+        """\
+class Color(Enum):
+    RED = 1
+    BLUE = 2
+
+def is_red(color: Color) -> bool:
+    return isinstance(color, Color) and color == Color.RED
+"""
+    )
+    check(v.unused_vars, ["BLUE"])
+
+
+def test_class_fields_not_used_via_class(v):
+    v.scan(
+        """\
+class Point:
+    x = 1
+
+Point()
+"""
+    )
+    check(v.unused_vars, ["x"])
 
 
 def test_match_class_simple(v):

@@ -1,10 +1,36 @@
-# 2.17 (unreleased)
+# 2.19 (unreleased)
 
-* Recognize names in nested format specifications used with `.format(**locals())`.
-* Add support for Python 3.15 and drop 3.9 (Hugo van Kemenade, #416).
-* Report an out-of-range `--min-confidence` as a usage error instead of a traceback.
-* Ignore empty `--exclude` patterns instead of excluding every file.
-* Skip directories ending in `.py` when collecting Python files.
+* Recognize names in nested format specifications used with `.format(**locals())` (anticipate218, #445).
+
+# 2.18 (2027-01-02)
+
+* Ignore arguments of functions without an implementation, e.g., abstract methods, protocol methods and overloads (Pierre-Yves Le Borgne, #309, #317, #435).
+* Ignore `cls` and the arguments of `@override` methods and special methods such as `__exit__` (C1-BA-B1-F3, Jendrik Seipp, #410, #420).
+* Recognize pytest fixtures that are used as arguments, by name or with `autouse=True` (ychampion, bishoe01, lagom777, Jendrik Seipp, #382, #446, #496, #498, #500).
+* Recognize class fields used as keywords or strings, e.g., `Point(x=1)` and `point["x"]` (Jendrik Seipp, #335, #411).
+* Recognize enums whose members are all used, e.g., `list(Color)` and `Color(value)` (anudaweerasinghe, pm3512, addykan, Jendrik Seipp, #304, #312).
+* Recognize names passed to `attrgetter()` and `methodcaller()` (baimocn, #499).
+* Recognize annotated and extended `__all__` lists, e.g., `__all__ += ["foo"]` (Vincent Gao, shubhonism, #421, #492).
+* Load bundled whitelists for `from` imports and aliased imports, too (Mark Colley, #469, #473).
+* Report unused imports of names in bundled whitelists, e.g., `import sys` (r00tkrnl, #477, #478).
+* Honor `# noqa: F401` on individual lines of multi-line imports (Boulea7, #465).
+* Fix false positives for code after `while True` loops and for unreachable `yield` statements (Apoorv Darshan, Pierre-Yves Le Borgne, #422, #423, #436).
+* Support deeply nested code, and always use exit code 1 for invalid input (zq9hlt0, #358, #456).
+* Don't fail on invalid type comments and unhashable set items, e.g., `if {[]}:` (mdemrc, QianEric, Jendrik Seipp, #452, #461).
+* Don't install a top-level `dev` package (Jendrik Seipp, #504).
+
+# 2.17 (2026-12-31)
+
+* Add support for Python 3.15 (Hugo van Kemenade, #416).
+* Drop support for Python 3.9 and 3.10, and with it the `tomli` dependency (Hugo van Kemenade and Pierre-Yves Le Borgne, #416, #454).
+* Make Vulture 11% to 17% faster by walking the syntax tree more efficiently (Pierre-Yves Le Borgne, #482).
+* Honor space-separated codes in `# noqa` comments (e.g., `# noqa: E402 F401`), like flake8 and Ruff (vinilpolepalli, #457).
+* Ignore empty `--exclude` patterns instead of excluding every file (Vincent, #429).
+* Skip directories ending in `.py` when collecting Python files (Don Yin, #442).
+* Report out-of-range `--min-confidence` values as a usage error instead of a traceback (Vincent, #428).
+* Report unreadable files as an error instead of a traceback (QianEric, #451).
+* Declare the license as an SPDX expression (PEP 639) and require setuptools 77 or newer for building (Pierre-Yves Le Borgne, #481).
+* Test the pint whitelist on Python 3.13 and newer again (Pierre-Yves Le Borgne, #459).
 
 # 2.16 (2026-03-25)
 

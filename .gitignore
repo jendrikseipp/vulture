@@ -11,3 +11,4 @@ vulture.egg-info/
 .tox/
 .venv/
 .vscode/
+uv.lock

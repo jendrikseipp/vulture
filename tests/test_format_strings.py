@@ -58,7 +58,7 @@ print("{value:{width}.{precision}f}".format(**locals()))
 
 
 @pytest.mark.parametrize("format_string", ["{value", "{value:{width}} {"])
-def test_invalid_new_format_string(v, format_string):
+def test_invalid_outer_format_string_ignores_all_fields(v, format_string):
     v.scan(f"{format_string!r}.format(**locals())")
     check(v.used_names, ["format", "locals"])
 
@@ -121,3 +121,8 @@ def foobar():
     """
     )
     check(v.used_names, ["used_var", "locals", "format"])
+
+
+def test_invalid_new_format_string(v):
+    v.scan("'{a} {'.format(**locals())")
+    check(v.used_names, ["format", "locals"])
