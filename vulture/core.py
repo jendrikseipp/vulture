@@ -42,6 +42,14 @@ OVERRIDE_DECORATORS = ["@override", "@*.override"]
 # For example, "Enum", "StrEnum" and "IntFlag".
 ENUM_BASES = ["*Enum*", "*Flag"]
 
+# These functions use the objects whose names they receive as strings.
+FUNCTIONS_THAT_USE_NAMES = {
+    "attrgetter",
+    "getfixturevalue",
+    "methodcaller",
+    "usefixtures",
+}
+
 # Python doesn't dictate the arguments of these special methods.
 SPECIAL_METHODS_WITH_FREE_SIGNATURE = {
     "__call__",
@@ -695,30 +703,6 @@ class Vulture(ast.NodeVisitor):
             if utils.is_ast_string(attr_name_arg):
                 self.used_names.add(attr_name_arg.value)
 
-        # Count operator.attrgetter("some_attr", ...) and
-        # operator.methodcaller("some_method", ...) as usages of the named
-        # attributes/methods, like getattr/hasattr above. attrgetter also
-        # accepts dotted names ("a.b"), which use both attributes.
-        func_name = None
-        if isinstance(node.func, ast.Name):
-            func_name = node.func.id
-        elif (
-            isinstance(node.func, ast.Attribute)
-            and isinstance(node.func.value, ast.Name)
-            and node.func.value.id == "operator"
-        ):
-            func_name = node.func.attr
-        if func_name == "attrgetter":
-            for arg in node.args:
-                if utils.is_ast_string(arg):
-                    self.used_names.update(arg.value.split("."))
-        elif (
-            func_name == "methodcaller"
-            and node.args
-            and utils.is_ast_string(node.args[0])
-        ):
-            self.used_names.add(node.args[0].value)
-
         # Parse variable names in new format strings:
         # "{my_var}".format(**locals())
         if (
@@ -744,11 +728,11 @@ class Vulture(ast.NodeVisitor):
             elif node.func.attr == "append" and utils.is_ast_string(arg):
                 self.used_names.add(arg.value)
 
-        # @pytest.mark.usefixtures("foo"), request.getfixturevalue("foo")
-        if _get_last_name(node.func) in {"usefixtures", "getfixturevalue"}:
+        # attrgetter("foo.bar"), @pytest.mark.usefixtures("foo")
+        if _get_last_name(node.func) in FUNCTIONS_THAT_USE_NAMES:
             for arg in node.args:
                 if utils.is_ast_string(arg):
-                    self.used_names.add(arg.value)
+                    self.used_names.update(arg.value.split("."))
 
     def _handle_new_format_string(self, s):
         def is_identifier(name):

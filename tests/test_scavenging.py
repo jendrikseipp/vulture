@@ -219,9 +219,11 @@ import operator
 
 class Thing:
     def __init__(self):
-        self.used_attr = 1
+        self.attr = 1
         self.child = None
-        self.unused_attr = 2
+        self.child_attr = 2
+        self.other_attr = 3
+        self.unused_attr = 4
 
     def used_method(self):
         pass
@@ -229,9 +231,9 @@ class Thing:
     def unused_method(self):
         pass
 
-key = attrgetter("used_attr", "child.used_attr")
+key = attrgetter("attr", "child.child_attr")
 call = methodcaller("used_method")
-other_key = operator.attrgetter("used_attr")
+other_key = operator.attrgetter("other_attr")
 print(key, call, other_key)
 """
     )

@@ -1,6 +1,5 @@
 # 2.18 (unreleased)
 
-* Treat `operator.attrgetter("name", ...)` and `operator.methodcaller("name", ...)` as references to the named attributes and methods, like `getattr`/`hasattr` (baimocn, #499).
 * Load the bundled whitelists for `from` imports, aliased imports and ignored imports (Mark Colley, #469, #473).
 * Ignore arguments of functions whose body only contains a docstring, `...` or `raise NotImplementedError`, such as abstract methods, protocol methods and overloads. For abstract methods and overloads, also accept `pass` (Pierre-Yves Le Borgne, #309, #317, #435).
 * Don't report a syntax error for a `# type:` comment where Python doesn't allow type comments (mdemrc, #461).
@@ -22,6 +21,7 @@
 * Count keyword arguments and strings as uses of the class fields with these names, e.g., `Point(x=1)` and `point["x"]` (Jendrik Seipp, #335, #411).
 * Count iterating over an enum, calling it, e.g., `Color(value)`, and passing it to a function, e.g., `list(Color)`, as uses of all its members (anudaweerasinghe, pm3512, addykan, Jendrik Seipp, #304, #312).
 * Count names passed to `@pytest.mark.usefixtures()` and `request.getfixturevalue()` as uses of these pytest fixtures (lagom777, #500).
+* Count names passed to `attrgetter()` and `methodcaller()` as uses of these attributes and methods (baimocn, #499).
 
 # 2.17 (2026-12-31)
 
