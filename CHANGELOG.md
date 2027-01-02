@@ -1,28 +1,19 @@
-# 2.18 (unreleased)
+# 2.18 (2027-01-02)
 
-* Load the bundled whitelists for `from` imports, aliased imports and ignored imports (Mark Colley, #469, #473).
-* Ignore arguments of functions whose body only contains a docstring, `...` or `raise NotImplementedError`, such as abstract methods, protocol methods and overloads. For abstract methods and overloads, also accept `pass` (Pierre-Yves Le Borgne, #309, #317, #435).
-* Don't report a syntax error for a `# type:` comment where Python doesn't allow type comments (mdemrc, #461).
-* Ignore invalid type comments, e.g., `size = 10  # type: 1 byte`, instead of reporting a syntax error (Jendrik Seipp).
-* Analyze deeply nested code instead of aborting with a `RecursionError`. If the code is too deeply nested for Python's parser, report it as invalid input (zq9hlt0, #358, #456).
-* Keep the invalid input exit code when dead code is also found (zq9hlt0, #456).
-* Report unused imports of modules and names that occur in bundled whitelists, e.g., `import sys` (r00tkrnl, #477, #478).
-* Treat deprecation warnings as errors in the tests again: pytest ignored the setting in `tox.ini` because `pyproject.toml` also configures pytest (Pierre-Yves Le Borgne).
-* Ignore pytest fixtures with `autouse=True` (ychampion, #382, #446).
-* Don't report code after a `while True` loop as unreachable when the `else` block of a nested loop breaks out of it (Pierre-Yves Le Borgne, #436).
-* Don't report unreachable code with a `yield` if removing it turns a generator into a regular function (Apoorv Darshan, #422, #423).
-* Consider names in augmented (`__all__ += [...]`) and annotated (`__all__: list = [...]`) assignments to `__all__` as used (Vincent Gao, #421).
+* Ignore arguments of functions without an implementation, e.g., abstract methods, protocol methods and overloads (Pierre-Yves Le Borgne, #309, #317, #435).
+* Ignore `cls` and the arguments of `@override` methods and special methods such as `__exit__` (C1-BA-B1-F3, Jendrik Seipp, #410, #420).
+* Recognize pytest fixtures that are used as arguments, by name or with `autouse=True` (ychampion, bishoe01, lagom777, Jendrik Seipp, #382, #446, #496, #498, #500).
+* Recognize class fields used as keywords or strings, e.g., `Point(x=1)` and `point["x"]` (Jendrik Seipp, #335, #411).
+* Recognize enums whose members are all used, e.g., `list(Color)` and `Color(value)` (anudaweerasinghe, pm3512, addykan, Jendrik Seipp, #304, #312).
+* Recognize names passed to `attrgetter()` and `methodcaller()` (baimocn, #499).
+* Recognize annotated and extended `__all__` lists, e.g., `__all__ += ["foo"]` (Vincent Gao, shubhonism, #421, #492).
+* Load bundled whitelists for `from` imports and aliased imports, too (Mark Colley, #469, #473).
+* Report unused imports of names in bundled whitelists, e.g., `import sys` (r00tkrnl, #477, #478).
 * Honor `# noqa: F401` on individual lines of multi-line imports (Boulea7, #465).
-* Don't crash on conditions with unhashable set items or dictionary keys, e.g., `if {[]}:` (QianEric, #452).
-* Consider names added to `__all__` with `+`, `extend()` and `append()` as used (shubhonism, #492).
-* Ignore arguments of methods decorated with `@override` (C1-BA-B1-F3, #410, #420).
-* Ignore arguments of special methods such as `__exit__`, and `cls` as the first argument (Jendrik Seipp).
-* Count arguments of pytest tests and fixtures as uses of the fixtures with these names, unless they have default values (bishoe01, Jendrik Seipp, #496, #498).
-* Count keyword arguments and strings as uses of the class fields with these names, e.g., `Point(x=1)` and `point["x"]` (Jendrik Seipp, #335, #411).
-* Count iterating over an enum, calling it, e.g., `Color(value)`, and passing it to a function, e.g., `list(Color)`, as uses of all its members (anudaweerasinghe, pm3512, addykan, Jendrik Seipp, #304, #312).
-* Count names passed to `@pytest.mark.usefixtures()` and `request.getfixturevalue()` as uses of these pytest fixtures (lagom777, #500).
-* Count names passed to `attrgetter()` and `methodcaller()` as uses of these attributes and methods (baimocn, #499).
-* Don't install Vulture's development scripts as a top-level `dev` package (Jendrik Seipp).
+* Fix false positives for code after `while True` loops and for unreachable `yield` statements (Apoorv Darshan, Pierre-Yves Le Borgne, #422, #423, #436).
+* Support deeply nested code, and always use exit code 1 for invalid input (zq9hlt0, #358, #456).
+* Don't fail on invalid type comments and unhashable set items, e.g., `if {[]}:` (mdemrc, QianEric, Jendrik Seipp, #452, #461).
+* Don't install a top-level `dev` package (Jendrik Seipp, #504).
 
 # 2.17 (2026-12-31)
 
