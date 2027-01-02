@@ -19,7 +19,7 @@
 * Ignore arguments of special methods such as `__exit__`, and `cls` as the first argument (Jendrik Seipp).
 * Count arguments of pytest tests and fixtures as uses of the fixtures with these names (Jendrik Seipp).
 * Count keyword arguments and strings as uses of the class fields with these names, e.g., `Point(x=1)` and `point["x"]` (Jendrik Seipp, #335, #411).
-* Count iterating over an enum, e.g., `list(Color)`, and looking up members, e.g., `Color(value)`, as uses of all its members (Jendrik Seipp, anudaweerasinghe, pm3512, addykan, #304, #312).
+* Count iterating over an enum, calling it, e.g., `Color(value)`, and passing it to a function, e.g., `list(Color)`, as uses of all its members (Jendrik Seipp, anudaweerasinghe, pm3512, addykan, #304, #312).
 
 # 2.17 (2026-12-31)
 

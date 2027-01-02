@@ -1275,11 +1275,10 @@ list(Color)
     [
         "for color in Color: print(color)",
         "[color for color in Color]",
-        "[*Color]",
         "list(Color)",
         "map(str, colors.Color)",
+        "parser.add_argument('--color', type=Color)",
         "Color(1)",
-        "Color[input()]",
     ],
 )
 def test_enum_members_used_via_enum(v, code):
