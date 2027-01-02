@@ -1,3 +1,4 @@
+import io
 import sys
 from contextlib import nullcontext
 
@@ -20,6 +21,24 @@ def test_syntax_error(v):
 def test_null_byte(v):
     v.scan("\x00")
     assert int(v.report()) == ExitCode.InvalidInput
+
+
+def test_invalid_unicode(v, capsys):
+    v.scan("'\ud800'", filename="surrogate.py")
+    assert "surrogate.py: invalid source code" in capsys.readouterr().err
+    assert v.report() == ExitCode.InvalidInput
+
+
+def test_report_to_ascii_terminal(monkeypatch):
+    output = io.BytesIO()
+    monkeypatch.setattr(
+        sys, "stdout", io.TextIOWrapper(output, "ascii", write_through=True)
+    )
+    v = Vulture()
+    v.scan("日本人 = 1")
+    assert v.report() == ExitCode.DeadCode
+    # The report contains the escaped bytes.
+    assert rb"unused variable '\xe6\x97\xa5" in output.getvalue()
 
 
 @pytest.mark.skipif(

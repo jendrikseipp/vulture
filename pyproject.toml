@@ -135,8 +135,10 @@ docstring-code-line-length = "dynamic"
 exclude = ["vulture/whitelists"]
 
 [tool.coverage.run]
-omit = [".tox/*"]
+omit = [".tox/*", "vulture/whitelists/*"]
 parallel = true
+# Many tests run Vulture as a script.
+patch = ["subprocess"]
 
 [tool.pytest.ini_options]
 addopts = "--cov vulture --cov-report=html --cov-report=term --cov-report=xml --cov-append"
