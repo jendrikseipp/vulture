@@ -1,3 +1,7 @@
+# next (unreleased)
+
+* Recognize enum members used by unpacking, e.g., `[*Color]` (lagom777, #511).
+
 # 2.18 (2027-01-02)
 
 * Ignore arguments of functions without an implementation, e.g., abstract methods, protocol methods and overloads (Pierre-Yves Le Borgne, #309, #317, #435).
