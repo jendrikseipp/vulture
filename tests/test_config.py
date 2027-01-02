@@ -57,6 +57,14 @@ def test_cli_args():
     assert result == expected
 
 
+def test_cli_args_with_spaces_after_commas():
+    """
+    Ensure that spaces around commas are not part of the patterns.
+    """
+    result = _parse_args(["--ignore-names=visit_*, do_*"])
+    assert result["ignore_names"] == ["visit_*", "do_*"]
+
+
 def test_toml_config():
     """
     Ensure parsing of TOML files results in a valid config object.
