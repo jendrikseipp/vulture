@@ -43,7 +43,7 @@ vulture = "vulture.core:main"
 include-package-data = true
 
 [tool.setuptools.packages.find]
-exclude = ["tests", "tests.*"]
+include = ["vulture*"]
 
 [tool.setuptools.package-data]
 vulture = ["whitelists/*.py"]
@@ -129,6 +129,10 @@ docstring-code-format = false
 # This only has an effect when the `docstring-code-format` setting is
 # enabled.
 docstring-code-line-length = "dynamic"
+
+[tool.ty.src]
+# Whitelists use private and deprecated names on purpose.
+exclude = ["vulture/whitelists"]
 
 [tool.coverage.run]
 omit = [".tox/*"]
