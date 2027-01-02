@@ -158,6 +158,13 @@ arguments of test functions and fixtures as uses of the fixtures with
 these names. The same holds for names passed to
 `@pytest.mark.usefixtures()` and `request.getfixturevalue()`.
 
+Fields of dataclasses, Pydantic models, `TypedDict`s and similar classes
+are often only used by keyword (`Point(x=1)`) or as a string
+(`point["x"]`). Vulture therefore treats keyword arguments and strings as
+uses of the class fields with these names. Similarly, iterating over an
+enum, calling it (`Color(value)`) or passing it to a function
+(`list(Color)`) counts as a use of all its members.
+
 #### Minimum confidence
 
 Raise the minimum [confidence value](#types-of-unused-code) with the `--min-confidence` flag.
